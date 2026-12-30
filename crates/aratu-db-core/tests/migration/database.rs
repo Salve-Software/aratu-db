@@ -78,7 +78,8 @@ impl Database {
     pub(crate) fn try_migrate(&self, table: TableSchema) -> Result<Vec<String>, String> {
         let table: &'static TableSchema = Box::leak(Box::new(table));
         let schema = Schema::new(Box::leak(Box::new([table])));
-        let statements = plan_migration(&schema, &self.existing());
+        let statements =
+            plan_migration(&schema, &self.existing()).map_err(|error| error.to_string())?;
         let script = format!("BEGIN; {}; COMMIT", statements.join("; "));
         if let Err(error) = self.0.execute_batch(&script) {
             self.run("ROLLBACK");

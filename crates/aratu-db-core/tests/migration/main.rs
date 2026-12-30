@@ -4,3 +4,4 @@ mod columns;
 mod create;
 mod database;
 mod indexes;
+mod problems;
