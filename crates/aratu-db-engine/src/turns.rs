@@ -9,7 +9,7 @@ use std::path::Path;
 
 use crate::runtime::IS_SQLITE_IN_THE_APP;
 
-const CAN_RELOAD: bool = cfg!(debug_assertions) && IS_SQLITE_IN_THE_APP;
+pub(crate) const CAN_RELOAD: bool = cfg!(debug_assertions) && IS_SQLITE_IN_THE_APP;
 
 pub(crate) struct Turns(Option<File>);
 

@@ -6,7 +6,6 @@ mod first_rows;
 mod live;
 mod on_change;
 mod opening;
-#[cfg(any(feature = "bundled", not(target_vendor = "apple")))]
 mod reload;
 mod rows;
 mod statements;

@@ -1,7 +1,6 @@
 //! What the thread of a database does: it runs the jobs in order, and then the live queries whose tables changed.
 
 use std::collections::BTreeSet;
-use std::mem;
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
@@ -56,7 +55,6 @@ pub(crate) struct Worker {
     listeners: Vec<Sender<Vec<String>>>,
     answers: Vec<Box<dyn FnOnce()>>,
     guards: Vec<WorkGuard>,
-    pub(crate) stays_open: bool,
 }
 
 impl Worker {
@@ -74,7 +72,6 @@ impl Worker {
             listeners: Vec::new(),
             answers: Vec::new(),
             guards: Vec::new(),
-            stays_open: false,
         }
     }
 
@@ -104,12 +101,6 @@ impl Worker {
     pub(crate) fn answer(&mut self) {
         self.answers.drain(..).for_each(|answer| answer());
         self.guards.clear();
-    }
-
-    pub(crate) fn close(self) {
-        if self.stays_open {
-            mem::forget(self.store);
-        }
     }
 
     fn refresh(&mut self) {

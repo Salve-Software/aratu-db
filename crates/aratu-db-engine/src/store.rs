@@ -13,11 +13,14 @@ use rusqlite::types::ValueRef;
 use rusqlite::{Connection, Row, params_from_iter};
 use serde::de::DeserializeOwned;
 
+use crate::turns::CAN_RELOAD;
 use crate::{Error, Params, migrations, row};
 
 const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_STATEMENTS: usize = 256;
 const SCHEMA_TABLE: &str = "sqlite_master";
+// The last of two copies of SQLite in one process would delete the `-wal` that the other one still writes to.
+const JOURNAL: &str = if CAN_RELOAD { "DELETE" } else { "WAL" };
 
 /// The changes of a statement.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -60,7 +63,7 @@ impl Store {
         let mut connection = Connection::open(path)?;
         connection.busy_timeout(BUSY_TIMEOUT)?;
         connection.set_prepared_statement_cache_capacity(MAX_STATEMENTS);
-        connection.pragma_update_and_check(None, "journal_mode", "WAL", |_| Ok(()))?;
+        connection.pragma_update_and_check(None, "journal_mode", JOURNAL, |_| Ok(()))?;
         connection.pragma_update(None, "synchronous", "NORMAL")?;
         connection.pragma_update(None, "foreign_keys", true)?;
 
