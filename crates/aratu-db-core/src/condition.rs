@@ -27,10 +27,13 @@ impl Comparison {
     }
 }
 
-/// A condition on the rows of a table, with parameters of type `P`.
+/// A condition on the rows of a table, with parameters of type `P`. The text of `Contains` has to escape `%`, `_` and `\`
+/// with a `\`, and the list of `IsIn` is a JSON array.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Condition<P> {
     Compare(&'static str, Comparison, P),
+    Contains(&'static str, P),
+    IsIn(&'static str, P),
     IsNull(&'static str),
     IsNotNull(&'static str),
     All(Vec<Condition<P>>),
@@ -59,12 +62,23 @@ impl<P> Condition<P> {
         }
     }
 
+    // A list is a single parameter, so lists of any length share one prepared statement.
     pub(crate) fn write(self, sql: &mut String, params: &mut Vec<P>) {
         match self {
             Self::Compare(column, comparison, param) => {
                 push_quoted(sql, column);
                 sql.push_str(comparison.operator());
                 sql.push('?');
+                params.push(param);
+            }
+            Self::Contains(column, param) => {
+                push_quoted(sql, column);
+                sql.push_str(" LIKE '%' || ? || '%' ESCAPE '\\'");
+                params.push(param);
+            }
+            Self::IsIn(column, param) => {
+                push_quoted(sql, column);
+                sql.push_str(" IN (SELECT value FROM json_each(?))");
                 params.push(param);
             }
             Self::IsNull(column) => {
