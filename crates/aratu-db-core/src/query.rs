@@ -67,6 +67,18 @@ impl<P> Query<P> {
         });
     }
 
+    /// Ends the order with the primary key, in the direction of the column before it, so that no two rows are equal in it.
+    pub fn end_order_with(&mut self, key: &'static str) {
+        if self.order.iter().any(|order| order.column == key) {
+            return;
+        }
+        let last = self.order.last();
+        self.order.push(Order {
+            column: key,
+            is_descending: last.is_some_and(|last| last.is_descending),
+        });
+    }
+
     /// Writes the query as SQL. `columns` is SQL too: a list of quoted names, or an expression.
     pub fn into_statement(self, table: &str, columns: &str) -> Statement<P> {
         let mut sql = String::with_capacity(columns.len() + TYPICAL_LENGTH);
@@ -152,6 +164,33 @@ mod tests {
                         ORDER BY \"title\" DESC, \"id\" LIMIT ? OFFSET ?";
         assert_eq!(statement.sql, expected);
         assert_eq!(statement.params, [1, 2, 3]);
+    }
+
+    #[test]
+    fn an_order_ends_with_the_key_once() {
+        let order = |column, is_descending| Order {
+            column,
+            is_descending,
+        };
+        let cases = [
+            (vec![], vec![order("id", false)]),
+            (
+                vec![order("size", true)],
+                vec![order("size", true), order("id", true)],
+            ),
+            (
+                vec![order("id", false), order("size", true)],
+                vec![order("id", false), order("size", true)],
+            ),
+        ];
+        for (before, expected) in cases {
+            let mut query = Query::<i32> {
+                order: before,
+                ..Query::default()
+            };
+            query.end_order_with("id");
+            assert_eq!(query.order, expected);
+        }
     }
 
     #[test]

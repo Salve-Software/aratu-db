@@ -21,22 +21,12 @@ impl<T: Table, R, Executor> Select<T, R, Executor> {
     /// or deleted before it do not shift the page, and a late page costs as much as an early one.
     pub fn after(mut self, row: Option<&T>) -> After<T, R, Executor> {
         self.query.offset = None;
-        self.end_order_with_key();
+        self.query.end_order_with(T::KEY.name);
         let ranges = row.map(|row| ranges_after(&self.position_of(row)));
         After {
             select: self,
             ranges,
         }
-    }
-
-    fn end_order_with_key(&mut self) {
-        let order = &mut self.query.order;
-        let key = T::KEY.name;
-        if order.iter().any(|order| order.column == key) {
-            return;
-        }
-        let is_descending = order.last().is_some_and(|order| order.is_descending);
-        order.push(crate::Order::<T>::new(key, is_descending).order);
     }
 
     fn position_of(&self, row: &T) -> Vec<Position<Operand>> {
