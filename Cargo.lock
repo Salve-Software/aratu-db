@@ -107,6 +107,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "aratu-db"
+version = "0.1.0"
+dependencies = [
+ "aratu",
+ "aratu-db-core",
+ "aratu-db-engine",
+ "aratu-db-macros",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "aratu-db-core"
 version = "0.1.0"
 dependencies = [
