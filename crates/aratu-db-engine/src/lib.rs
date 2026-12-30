@@ -1,5 +1,7 @@
 //! SQLite on its own thread, with queries that follow the changes of the tables.
 
+#![forbid(unsafe_code)]
+
 mod database;
 mod error;
 mod follow;

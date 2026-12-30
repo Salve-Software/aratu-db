@@ -39,4 +39,5 @@ As the large projects of the community write it today, and as Aratu does.
 
 ## `unsafe`
 
-Forbidden in the whole workspace. SQLite is only reached through `rusqlite`.
+Forbidden in the libraries, each of which says so in its `lib.rs`. SQLite is only reached through `rusqlite`. An app has the
+function that `aratu::main!` writes for the system to call, and nothing else.

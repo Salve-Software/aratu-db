@@ -1,5 +1,7 @@
 //! The derive macros of `aratu-db`, which re-exports and documents them.
 
+#![forbid(unsafe_code)]
+
 mod attributes;
 mod column_enum;
 mod row;
