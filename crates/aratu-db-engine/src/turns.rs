@@ -7,7 +7,8 @@ use std::fs::File;
 use std::io;
 use std::path::Path;
 
-use crate::runtime::IS_SQLITE_IN_THE_APP;
+// On Apple platforms SQLite is a library of the system, and all code in a process uses the same one.
+const IS_SQLITE_IN_THE_APP: bool = cfg!(any(feature = "bundled", not(target_vendor = "apple")));
 
 pub(crate) const CAN_RELOAD: bool = cfg!(debug_assertions) && IS_SQLITE_IN_THE_APP;
 

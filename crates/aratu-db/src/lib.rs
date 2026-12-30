@@ -28,9 +28,7 @@ pub use aratu::Moment;
 pub use aratu_db_core::{Schema, Statement};
 /// SQL by hand, with migrations: what `aratu::database` was, with the same names.
 pub use aratu_db_engine as database;
-pub use aratu_db_engine::{
-    Changes, Database, Error, Live, LiveParams, Params, Pending, Value, delay_first_rows,
-};
+pub use aratu_db_engine::{Changes, Database, Error, Live, LiveParams, Params, Pending, Value};
 pub use aratu_db_macros::{ColumnEnum, Row, Table};
 pub use assigned::IntoValue;
 pub use column::Column;

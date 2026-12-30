@@ -2,7 +2,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 
 use aratu::system::data_directory;
-use aratu::{Ignorable, listen, reply, work_guard};
+use aratu::{Ignorable, is_taped, listen, reply, work_guard};
 use serde::de::DeserializeOwned;
 
 use crate::jobs::{Job, Jobs, Migrations};
@@ -11,7 +11,7 @@ use crate::open_files::{self, File};
 use crate::row::Columns;
 use crate::store::{Changes, Store, Transaction};
 use crate::worker::Worker;
-use crate::{Error, Live, Params, Pending, live, runtime};
+use crate::{Error, Live, Params, Pending, live};
 
 // For fewer rows it takes longer to wake the other thread.
 const LONG_LIST: usize = 100;
@@ -171,7 +171,7 @@ impl Database {
         if rows.len() >= LONG_LIST {
             self.jobs.send(Job {
                 run: Box::new(move |_| drop(rows)),
-                is_alone: runtime::is_recorded(),
+                is_alone: is_taped(),
             });
         }
     }
@@ -184,7 +184,7 @@ impl Database {
         };
         self.jobs.send(Job {
             run: Box::new(run),
-            is_alone: runtime::is_recorded(),
+            is_alone: is_taped(),
         });
     }
 }
