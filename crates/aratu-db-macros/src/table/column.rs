@@ -1,5 +1,5 @@
 use proc_macro2::TokenStream;
-use quote::{quote, quote_spanned};
+use quote::{ToTokens, quote, quote_spanned};
 use syn::ext::IdentExt;
 use syn::spanned::Spanned;
 use syn::{Error, Field, Ident, Result, Type};
@@ -40,14 +40,29 @@ impl<'a> Column<'a> {
 
     pub(super) fn schema(&self) -> TokenStream {
         let Self { name, kind, .. } = self;
+        let default = self.default();
         quote_spanned! {kind.span()=>
             ::aratu_db::macros::ColumnSchema {
                 name: #name,
                 kind: <#kind as ::aratu_db::Field>::KIND,
                 is_nullable: <#kind as ::aratu_db::Field>::IS_NULLABLE,
-                default: ::core::option::Option::None,
+                default: #default,
                 zero: <#kind as ::aratu_db::Field>::ZERO,
             }
+        }
+    }
+
+    fn default(&self) -> TokenStream {
+        let Some(default) = &self.attributes.default else {
+            return quote!(::core::option::Option::None);
+        };
+        let kind = self.kind;
+        let source = default.to_token_stream().to_string();
+        quote_spanned! {default.span()=>
+            ::core::option::Option::Some(::aratu_db::macros::DefaultValue {
+                source: #source,
+                literal: || ::aratu_db::macros::literal::<#kind, _>(#default),
+            })
         }
     }
 }

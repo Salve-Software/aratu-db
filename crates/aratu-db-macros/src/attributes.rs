@@ -1,10 +1,10 @@
 //! Parses `#[table(…)]` and `#[column(…)]`.
 
 use syn::meta::ParseNestedMeta;
-use syn::{Data, DeriveInput, Error, Field, Fields, LitStr, Result};
+use syn::{Data, DeriveInput, Error, Expr, Field, Fields, LitStr, Result};
 
 const UNKNOWN_IN_TABLE: &str = "expected `name`";
-const UNKNOWN_IN_COLUMN: &str = "expected `primary_key`";
+const UNKNOWN_IN_COLUMN: &str = "expected `primary_key` or `default`";
 
 #[derive(Default)]
 pub(crate) struct TableAttributes {
@@ -14,6 +14,7 @@ pub(crate) struct TableAttributes {
 #[derive(Default)]
 pub(crate) struct ColumnAttributes {
     pub(crate) is_primary_key: bool,
+    pub(crate) default: Option<Expr>,
 }
 
 impl TableAttributes {
@@ -55,6 +56,8 @@ impl ColumnAttributes {
     fn read(&mut self, meta: &ParseNestedMeta<'_>) -> Result<()> {
         if meta.path.is_ident("primary_key") {
             self.is_primary_key = true;
+        } else if meta.path.is_ident("default") {
+            self.default = Some(meta.value()?.parse()?);
         } else {
             return Err(meta.error(UNKNOWN_IN_COLUMN));
         }
