@@ -4,7 +4,7 @@ use std::marker::PhantomData;
 use aratu_db_core::{Comparison, Condition as Node};
 use aratu_db_engine::Value;
 
-use crate::{Condition, Field, IntoOperand, Operand, Order};
+use crate::{Condition, Field, IntoList, IntoOperand, Listed, Operand, Order};
 
 /// A column of the table `T` that stores a `V`, such as `Task::title`.
 pub struct Column<T, V> {
@@ -74,6 +74,16 @@ impl<T, V: Field> Column<T, V> {
 
     pub fn lte<Marker>(self, value: impl IntoOperand<V::Base, Marker>) -> Condition<T> {
         self.compare(Comparison::LessOrEqual, value.into_operand())
+    }
+}
+
+impl<T, V: Field> Column<T, V>
+where
+    V::Base: Listed,
+{
+    /// Finds the rows with one of these values. The list can have any length.
+    pub fn in_array<Marker>(self, values: impl IntoList<V::Base, Marker>) -> Condition<T> {
+        Condition::new(Node::IsIn(self.name, values.into_list()))
     }
 }
 

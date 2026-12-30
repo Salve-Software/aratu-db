@@ -1,5 +1,7 @@
 //! The values that a column is compared with.
 
+pub(crate) mod list;
+
 use aratu_db_core::Statement;
 use aratu_db_engine::Value;
 

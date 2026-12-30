@@ -59,6 +59,17 @@ fn contains_takes_wildcards_literally() {
 }
 
 #[test]
+fn in_array_finds_any_value_of_the_list() {
+    assert_found([
+        (Task::id.in_array(["a", "c", "it's \"quoted\""]), "ac"),
+        (Task::id.in_array(Vec::<String>::new()), ""),
+        (Task::project_id.in_array(vec![2, 3]), "c"),
+        (Task::state.in_array([State::Done, State::ToDo]), "abc"),
+        (Task::size.in_array([2.5]), "b"),
+    ]);
+}
+
+#[test]
 fn conditions_can_be_combined() {
     let (milk, shared) = (Task::title.eq("Milk"), Task::is_shared.eq(true));
     assert_found([

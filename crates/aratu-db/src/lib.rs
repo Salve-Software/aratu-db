@@ -27,6 +27,7 @@ pub use column::Column;
 pub use condition::{Condition, and, or};
 pub use db::Db;
 pub use field::{Clock, Field, Key, Listed};
+pub use operand::list::IntoList;
 pub use operand::{IntoOperand, Operand};
 pub use order::Order;
 pub use select::Select;
