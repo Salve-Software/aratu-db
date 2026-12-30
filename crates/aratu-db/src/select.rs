@@ -11,8 +11,10 @@ use aratu_db_engine::Value;
 use crate::operand::with_current_values;
 use crate::{Condition, IntoOperand, Operand, Order, Table};
 
+const COUNT: &str = "count(*)";
+
 /// A query on the table `T` that reads each row into an `R`. Deleted rows are never found.
-#[must_use = "a query does not run until `all` or `first`"]
+#[must_use = "a query does not run until `all`, `first` or `count`"]
 pub struct Select<T, R, Executor> {
     executor: Executor,
     query: Query<Operand>,
@@ -62,5 +64,13 @@ impl<T: Table, R, Executor> Select<T, R, Executor> {
     fn into_statement(self) -> (Executor, Statement<Operand>) {
         let statement = self.query.into_statement(T::NAME, self.columns);
         (self.executor, statement)
+    }
+
+    fn into_count(self) -> (Executor, Statement<Operand>) {
+        let query = Query {
+            condition: self.query.condition,
+            ..Query::default()
+        };
+        (self.executor, query.into_statement(T::NAME, COUNT))
     }
 }

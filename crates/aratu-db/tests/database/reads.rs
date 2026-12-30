@@ -70,6 +70,16 @@ fn a_struct_can_read_some_columns() {
 }
 
 #[test]
+fn count_ignores_the_limit() {
+    let mut app = app_with_three_tasks();
+    app.run(async |db| {
+        assert_eq!(db.select::<Task>().count().await, Ok(3));
+        let first = db.select::<Task>().filter(Task::project_id.eq(1)).limit(1);
+        assert_eq!(first.count().await, Ok(2));
+    });
+}
+
+#[test]
 fn to_sql_has_the_statement_and_its_parameters() {
     let app = App::open(tables![Project, Task]);
     let query = app.db().select::<TaskTitle>();

@@ -4,7 +4,7 @@ use std::task::{Context, Poll};
 
 use aratu_db_engine::{Error, Pending};
 
-/// The result of `first`, to be awaited.
+/// The result of `first` or `count`, to be awaited.
 #[derive(Debug)]
 pub struct Answer<R, A> {
     rows: Pending<Vec<R>>,

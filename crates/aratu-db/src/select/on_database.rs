@@ -21,4 +21,15 @@ impl<T: Table, R: DeserializeOwned + Send + 'static> Select<T, R, Db> {
     pub fn first(self) -> Answer<R, Option<R>> {
         Answer::new(self.limit(1).all(), |rows| rows.into_iter().next())
     }
+
+    /// Counts the rows that meet the conditions, without the limit.
+    pub fn count(self) -> Answer<i64, i64> {
+        let (db, statement) = self.into_count();
+        let Statement { sql, params } = with_current_values(statement);
+        Answer::new(db.query(sql, params), |counts| single(&counts))
+    }
+}
+
+fn single(counts: &[i64]) -> i64 {
+    counts.first().copied().unwrap_or_default()
 }
