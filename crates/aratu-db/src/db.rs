@@ -16,11 +16,11 @@ use crate::{Row, Select, Table, open};
 /// # #[derive(Clone, PartialEq, Deserialize, Table)]
 /// # #[table(name = "tasks")]
 /// # struct Task { #[column(primary_key)] id: i64, title: String, is_done: bool }
-/// # fn example() {
+/// # fn example(search: aratu::Signal<String>) {
 /// let db = Db::open("tasks.db", tables![Task]);
 /// let open_tasks = db
 ///     .select::<Task>()
-///     .filter(Task::is_done.eq(false).and(Task::title.contains("milk")))
+///     .filter(Task::is_done.eq(false).and(Task::title.contains(search)))
 ///     .order_by(Task::title.asc())
 ///     .limit(100)
 ///     .live();

@@ -6,3 +6,9 @@ pub struct ByValue;
 pub struct ByReference;
 #[derive(Debug)]
 pub struct ByInnerValue;
+#[derive(Debug)]
+pub struct BySignal;
+#[derive(Debug)]
+pub struct ByMemo;
+#[derive(Debug)]
+pub struct ByClosure;

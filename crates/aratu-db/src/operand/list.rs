@@ -1,14 +1,15 @@
 //! The lists that `in_array` accepts. Each is sent to SQLite as one parameter, a JSON array.
 
+use aratu::{Memo, Signal};
 use aratu_db_engine::Value;
 use serde::Serialize;
 use serde::ser::{SerializeSeq, Serializer};
 
 use super::Operand;
 use crate::Listed;
-use crate::marker::{ByReference, ByValue};
+use crate::marker::{ByClosure, ByMemo, ByReference, BySignal, ByValue};
 
-/// A list for `in_array`: a `Vec` or an array.
+/// A list for `in_array`: a `Vec`, an array, or a signal, memo or closure that returns a `Vec`.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` is not a list of `{V}`",
     label = "expected a list of `{V}`"
@@ -27,6 +28,24 @@ impl<V: Listed, I: IntoIterator<Item = V>> IntoList<V, ByValue> for I {
 impl<'a, I: IntoIterator<Item = &'a str>> IntoList<String, ByReference> for I {
     fn into_list(self) -> Operand {
         Operand::fixed(json_array(self.into_iter().map(str::to_owned)))
+    }
+}
+
+impl<V: Listed> IntoList<V, BySignal> for Signal<Vec<V>> {
+    fn into_list(self) -> Operand {
+        Operand::read(move || self.with(|values| json_array(values.iter().cloned())))
+    }
+}
+
+impl<V: Listed + PartialEq> IntoList<V, ByMemo> for Memo<Vec<V>> {
+    fn into_list(self) -> Operand {
+        Operand::read(move || self.with(|values| json_array(values.iter().cloned())))
+    }
+}
+
+impl<V: Listed, F: Fn() -> Vec<V> + 'static> IntoList<V, ByClosure> for F {
+    fn into_list(self) -> Operand {
+        Operand::read(move || json_array(self()))
     }
 }
 

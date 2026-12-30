@@ -11,7 +11,8 @@ use crate::operand::with_current_values;
 use crate::{Db, Operand, Table};
 
 impl<T: Table, R: DeserializeOwned + Send + 'static> Select<T, R, Db> {
-    /// Returns the rows as a signal, which `list_of` accepts. It follows the table until its scope ends.
+    /// Returns the rows as a signal, which `list_of` accepts. It follows the table and the signals of the query until its
+    /// scope ends.
     pub fn live(self) -> Live<R> {
         let (db, statement) = self.into_statement();
         follow(db, statement)
@@ -36,7 +37,7 @@ impl<T: Table, R: DeserializeOwned + Send + 'static> Select<T, R, Db> {
         Answer::new(db.query(sql, params), |counts| single(&counts))
     }
 
-    /// Counts like `count`, and follows the table. It is 0 until the first answer.
+    /// Counts like `count`, and follows the table and the signals of the query. It is 0 until the first answer.
     pub fn live_count(self) -> Memo<i64> {
         let (db, statement) = self.into_count();
         let counts = follow(db, statement);

@@ -81,7 +81,7 @@ impl<T, V: Field> Column<T, V>
 where
     V::Base: Listed,
 {
-    /// Finds the rows with one of these values. The list can have any length.
+    /// Finds the rows with one of these values. The list can have any length, and can come from a signal.
     pub fn in_array<Marker>(self, values: impl IntoList<V::Base, Marker>) -> Condition<T> {
         Condition::new(Node::IsIn(self.name, values.into_list()))
     }
