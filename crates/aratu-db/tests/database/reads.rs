@@ -2,7 +2,7 @@ use aratu_db::Value;
 use aratu_db::prelude::*;
 
 use crate::app::App;
-use crate::tables::{Project, Task, TaskTitle, app_with_three_tasks, bread, ids};
+use crate::tables::{Project, State, Task, TaskTitle, app_with_three_tasks, bread, ids};
 
 #[test]
 fn a_row_is_read_as_it_was_written() {
@@ -67,6 +67,16 @@ fn a_struct_can_read_some_columns() {
         title: "Bread".into(),
     };
     assert_eq!(shared, Ok(vec![bread]));
+}
+
+#[test]
+fn a_tuple_can_read_some_columns() {
+    let mut app = app_with_three_tasks();
+    let done = app.run(async |db| {
+        let done = db.select::<Task>().filter(Task::state.eq(State::Done));
+        done.columns((Task::state, Task::title)).all().await
+    });
+    assert_eq!(done, Ok(vec![(State::Done, "100% done".to_owned())]));
 }
 
 #[test]

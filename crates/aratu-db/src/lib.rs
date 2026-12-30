@@ -2,6 +2,7 @@
 
 mod assigned;
 mod column;
+mod columns;
 mod condition;
 mod db;
 mod field;
@@ -24,6 +25,7 @@ pub use aratu_db_engine::{
 pub use aratu_db_macros::{ColumnEnum, Row, Table};
 pub use assigned::IntoValue;
 pub use column::Column;
+pub use columns::Columns;
 pub use condition::{Condition, and, or};
 pub use db::Db;
 pub use field::{Clock, Field, Key, Listed};

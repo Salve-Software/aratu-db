@@ -3,13 +3,14 @@
 pub(crate) mod answer;
 mod on_database;
 
+use std::borrow::Cow;
 use std::marker::PhantomData;
 
 use aratu_db_core::{Query, Statement};
 use aratu_db_engine::Value;
 
 use crate::operand::with_current_values;
-use crate::{Condition, IntoOperand, Operand, Order, Table};
+use crate::{Columns, Condition, IntoOperand, Operand, Order, Table};
 
 const COUNT: &str = "count(*)";
 
@@ -18,7 +19,7 @@ const COUNT: &str = "count(*)";
 pub struct Select<T, R, Executor> {
     executor: Executor,
     query: Query<Operand>,
-    columns: &'static str,
+    columns: Cow<'static, str>,
     marker: PhantomData<fn() -> (T, R)>,
 }
 
@@ -27,7 +28,7 @@ impl<T: Table, R, Executor> Select<T, R, Executor> {
         Self {
             executor,
             query: Query::default(),
-            columns,
+            columns: Cow::Borrowed(columns),
             marker: PhantomData,
         }
     }
@@ -55,14 +56,24 @@ impl<T: Table, R, Executor> Select<T, R, Executor> {
         self
     }
 
+    /// Reads only these columns, into a tuple: `columns((Task::id, Task::title))`.
+    pub fn columns<C: Columns<T>>(self, columns: C) -> Select<T, C::Row, Executor> {
+        Select {
+            executor: self.executor,
+            query: self.query,
+            columns: Cow::Owned(columns.names()),
+            marker: PhantomData,
+        }
+    }
+
     /// Returns the SQL of the query with its current parameters.
     pub fn to_sql(&self) -> Statement<Value> {
         let query = self.query.clone();
-        with_current_values(query.into_statement(T::NAME, self.columns))
+        with_current_values(query.into_statement(T::NAME, &self.columns))
     }
 
     fn into_statement(self) -> (Executor, Statement<Operand>) {
-        let statement = self.query.into_statement(T::NAME, self.columns);
+        let statement = self.query.into_statement(T::NAME, &self.columns);
         (self.executor, statement)
     }
 
