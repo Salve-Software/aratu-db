@@ -1,5 +1,6 @@
 //! Uses the public API as an app does: on a real database, in an app without a window.
 
+mod adoption;
 mod app;
 mod changes;
 mod conditions;

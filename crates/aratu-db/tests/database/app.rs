@@ -13,24 +13,29 @@ pub(crate) struct App {
     opened: Opened,
 }
 
-fn run(schema: Schema, opened: &Opened) -> Result<(), Error> {
+fn run(open: impl FnOnce() -> Db + 'static, opened: &Opened) -> Result<(), Error> {
     let opened = Rc::clone(opened);
     aratu::run(Config::default(), move || {
-        *opened.borrow_mut() = Some(Db::open("test.db", schema));
+        *opened.borrow_mut() = Some(open());
         column()
     })
 }
 
 impl App {
     pub(crate) fn open(schema: Schema) -> Self {
+        Self::open_with(move || Db::open("test.db", schema))
+    }
+
+    pub(crate) fn open_with(open: impl FnOnce() -> Db + 'static) -> Self {
         let opened = Opened::default();
-        let mut headless = Headless::launch(|| run(schema, &opened));
+        let mut headless = Headless::launch(|| run(open, &opened));
         headless.settle();
         Self { headless, opened }
     }
 
     pub(crate) fn open_again(&mut self, schema: Schema) {
-        self.headless.relaunch(|| run(schema, &self.opened));
+        let open = move || Db::open("test.db", schema);
+        self.headless.relaunch(|| run(open, &self.opened));
         self.headless.settle();
     }
 
