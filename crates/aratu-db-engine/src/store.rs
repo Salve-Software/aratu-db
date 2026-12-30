@@ -1,0 +1,234 @@
+//! The connection, and the tables that each statement reads and writes.
+
+use std::collections::{BTreeSet, HashMap};
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::path::Path;
+use std::rc::Rc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
+use rusqlite::types::ValueRef;
+use rusqlite::{Connection, Row, params_from_iter};
+use serde::de::DeserializeOwned;
+
+use crate::row;
+use crate::{Error, Params};
+
+const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
+const MAX_STATEMENTS: usize = 256;
+const SCHEMA_TABLE: &str = "sqlite_master";
+
+/// What a statement changed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Changes {
+    pub rows: usize,
+    pub last_inserted_id: i64,
+}
+
+#[derive(Default)]
+struct Tables {
+    read: BTreeSet<String>,
+    written: BTreeSet<String>,
+}
+
+impl Tables {
+    fn add(&mut self, action: AuthAction<'_>) {
+        match action {
+            AuthAction::Read { table_name, .. } => self.read.insert(table_name.to_owned()),
+            AuthAction::Insert { table_name }
+            | AuthAction::Update { table_name, .. }
+            | AuthAction::Delete { table_name } => self.written.insert(table_name.to_owned()),
+            _ => false,
+        };
+    }
+}
+
+pub(crate) struct Store {
+    connection: Connection,
+    preparing: Arc<Mutex<Tables>>,
+    statements: HashMap<String, Rc<Tables>>,
+    changed: BTreeSet<String>,
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl Store {
+    pub(crate) fn open(path: &Path, migrations: &[&str]) -> Result<Self, Error> {
+        let mut connection = Connection::open(path)?;
+        connection.busy_timeout(BUSY_TIMEOUT)?;
+        connection.set_prepared_statement_cache_capacity(MAX_STATEMENTS);
+        connection.pragma_update_and_check(None, "journal_mode", "WAL", |_| Ok(()))?;
+        connection.pragma_update(None, "synchronous", "NORMAL")?;
+        migrate(&mut connection, migrations)?;
+        connection.pragma_update(None, "foreign_keys", true)?;
+
+        let preparing = Arc::new(Mutex::new(Tables::default()));
+        let tables = Arc::clone(&preparing);
+        connection.authorizer(Some(move |context: AuthContext<'_>| {
+            lock(&tables).add(context.action);
+            Authorization::Allow
+        }))?;
+        Ok(Self {
+            connection,
+            preparing,
+            statements: HashMap::new(),
+            changed: BTreeSet::new(),
+        })
+    }
+
+    fn tables_of(&mut self, sql: &str) -> Result<Rc<Tables>, Error> {
+        if let Some(tables) = self.statements.get(sql) {
+            return Ok(Rc::clone(tables));
+        }
+        *lock(&self.preparing) = Tables::default();
+        drop(self.connection.prepare(sql)?);
+        let tables = Rc::new(std::mem::take(&mut *lock(&self.preparing)));
+        if self.statements.len() == MAX_STATEMENTS {
+            self.statements.clear();
+        }
+        self.statements.insert(sql.to_owned(), Rc::clone(&tables));
+        Ok(tables)
+    }
+
+    pub(crate) fn tables_read_by(&mut self, sql: &str) -> Result<BTreeSet<String>, Error> {
+        Ok(self.tables_of(sql)?.read.clone())
+    }
+
+    fn track<R>(
+        &mut self,
+        sql: &str,
+        run: impl FnOnce(&mut Connection) -> Result<R, Error>,
+    ) -> Result<(R, bool), Error> {
+        let tables = self.tables_of(sql)?;
+        let before = self.connection.total_changes();
+        let result = run(&mut self.connection)?;
+        let has_changed = self.connection.total_changes() != before;
+        let is_new_schema = tables.written.contains(SCHEMA_TABLE);
+        if has_changed || is_new_schema {
+            self.changed.extend(tables.written.iter().cloned());
+        }
+        if is_new_schema {
+            self.statements.clear();
+        }
+        Ok((result, has_changed))
+    }
+
+    pub(crate) fn execute(&mut self, sql: &str, params: &Params) -> Result<Changes, Error> {
+        let (rows, has_changed) = self.track(sql, |connection| {
+            let mut statement = connection.prepare_cached(sql)?;
+            Ok(statement.execute(params_from_iter(&params.0))?)
+        })?;
+        Ok(Changes {
+            rows: if has_changed { rows } else { 0 },
+            last_inserted_id: self.connection.last_insert_rowid(),
+        })
+    }
+
+    pub(crate) fn query<T: DeserializeOwned>(
+        &mut self,
+        sql: &str,
+        params: &Params,
+        mut on_row: impl FnMut(&Row<'_>) -> Result<(), Error>,
+    ) -> Result<Vec<T>, Error> {
+        let (values, _) = self.track(sql, |connection| {
+            let mut statement = connection.prepare_cached(sql)?;
+            let mut rows = statement.query(params_from_iter(&params.0))?;
+            let mut values = Vec::new();
+            while let Some(row) = rows.next()? {
+                on_row(row)?;
+                values.push(row::read(row)?);
+            }
+            Ok(values)
+        })?;
+        Ok(values)
+    }
+
+    pub(crate) fn transaction<R>(
+        &mut self,
+        run: impl FnOnce(&mut Transaction<'_>) -> Result<R, Error>,
+    ) -> Result<R, Error> {
+        let changed_before = self.changed.clone();
+        self.connection.execute_batch("BEGIN IMMEDIATE")?;
+        let result = catch_unwind(AssertUnwindSafe(|| run(&mut Transaction(self))));
+        let result = result.unwrap_or(Err(Error::Panicked)).and_then(|result| {
+            self.connection.execute_batch("COMMIT")?;
+            Ok(result)
+        });
+        if result.is_err() {
+            self.changed = changed_before;
+            if !self.connection.is_autocommit() {
+                self.connection.execute_batch("ROLLBACK")?;
+            }
+        }
+        result
+    }
+
+    pub(crate) fn take_changed(&mut self) -> BTreeSet<String> {
+        std::mem::take(&mut self.changed)
+    }
+}
+
+fn migrate(connection: &mut Connection, migrations: &[&str]) -> Result<(), Error> {
+    let done: i64 = connection.query_row("PRAGMA user_version", (), |row| row.get(0))?;
+    let done = usize::try_from(done).unwrap_or(0);
+    if done > migrations.len() {
+        return Err(Error::Open(format!(
+            "it has {done} migrations, and this version of the app only {}",
+            migrations.len()
+        )));
+    }
+    for (index, script) in migrations.iter().enumerate().skip(done) {
+        let transaction = connection.transaction()?;
+        transaction.execute_batch(script)?;
+        transaction.pragma_update(None, "user_version", index as i64 + 1)?;
+        transaction.commit()?;
+    }
+    Ok(())
+}
+
+/// Statements that all happen, or none of them.
+pub struct Transaction<'a>(&'a mut Store);
+
+impl Transaction<'_> {
+    /// Runs a statement that returns no rows.
+    pub fn execute(&mut self, sql: &str, params: impl Into<Params>) -> Result<Changes, Error> {
+        self.0.execute(sql, &params.into())
+    }
+
+    /// Returns the rows of a query.
+    pub fn query<T: DeserializeOwned>(
+        &mut self,
+        sql: &str,
+        params: impl Into<Params>,
+    ) -> Result<Vec<T>, Error> {
+        self.0.query(sql, &params.into(), |_| Ok(()))
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct RowsHasher(DefaultHasher);
+
+impl RowsHasher {
+    pub(crate) fn add(&mut self, row: &Row<'_>) -> Result<(), Error> {
+        let hasher = &mut self.0;
+        for index in 0..row.as_ref().column_count() {
+            let value = row.get_ref(index)?;
+            std::mem::discriminant(&value).hash(hasher);
+            match value {
+                ValueRef::Null => {}
+                ValueRef::Integer(number) => number.hash(hasher),
+                ValueRef::Real(number) => number.to_bits().hash(hasher),
+                ValueRef::Text(bytes) | ValueRef::Blob(bytes) => bytes.hash(hasher),
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn finish(&self) -> u64 {
+        self.0.finish()
+    }
+}
