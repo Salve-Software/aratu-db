@@ -2,16 +2,20 @@
 
 mod assigned;
 mod column;
+mod condition;
 mod db;
 mod field;
 #[doc(hidden)]
 pub mod macros;
 mod marker;
 mod open;
+mod operand;
+mod order;
+mod select;
 mod table;
 
 pub use aratu::Moment;
-pub use aratu_db_core::Schema;
+pub use aratu_db_core::{Schema, Statement};
 /// SQL by hand, with migrations: what `aratu::database` was, with the same names.
 pub use aratu_db_engine as database;
 pub use aratu_db_engine::{
@@ -20,8 +24,12 @@ pub use aratu_db_engine::{
 pub use aratu_db_macros::{ColumnEnum, Row, Table};
 pub use assigned::IntoValue;
 pub use column::Column;
+pub use condition::{Condition, and, or};
 pub use db::Db;
 pub use field::{Clock, Field, Key, Listed};
+pub use operand::{IntoOperand, Operand};
+pub use order::Order;
+pub use select::Select;
 pub use table::{Row, Table};
 
 /// What most files of an app import.

@@ -4,6 +4,8 @@ use aratu::Moment;
 use aratu_db::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::app::App;
+
 #[derive(Clone, Debug, PartialEq, Deserialize, Table)]
 #[table(name = "projects")]
 pub(crate) struct Project {
@@ -37,6 +39,13 @@ pub(crate) struct Task {
     pub(crate) updated_at: Moment,
 }
 
+#[derive(Clone, Debug, PartialEq, Deserialize, Row)]
+#[row(of = Task)]
+pub(crate) struct TaskTitle {
+    pub(crate) id: String,
+    pub(crate) title: String,
+}
+
 pub(crate) fn task(id: &str, title: &str) -> Task {
     Task {
         id: id.into(),
@@ -48,4 +57,32 @@ pub(crate) fn task(id: &str, title: &str) -> Task {
         is_shared: false,
         updated_at: Moment::from_unix_millis(0),
     }
+}
+
+pub(crate) fn bread() -> Task {
+    Task {
+        size: Some(2.5),
+        photo: Some(vec![0, 255]),
+        is_shared: true,
+        ..task("b", "Bread")
+    }
+}
+
+pub(crate) fn app_with_three_tasks() -> App {
+    let mut app = App::open(tables![Project, Task]);
+    app.run(async |db| {
+        let done = Task {
+            state: State::Done,
+            project_id: 2,
+            ..task("c", "100% done")
+        };
+        for task in [task("a", "Milk"), bread(), done] {
+            db.insert(task).await.expect("a new row");
+        }
+    });
+    app
+}
+
+pub(crate) fn ids(tasks: Vec<Task>) -> String {
+    tasks.into_iter().map(|task| task.id).collect()
 }

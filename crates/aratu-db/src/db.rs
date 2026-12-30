@@ -6,7 +6,7 @@ use aratu_db_core::Schema;
 use aratu_db_engine::{Changes, Database, Error, Live, LiveParams, Params, Pending};
 use serde::de::DeserializeOwned;
 
-use crate::{Table, open};
+use crate::{Row, Select, Table, open};
 
 /// The database of an app. It is `Copy`, like a signal, so any closure can use it. Open it once, above the `stack`.
 ///
@@ -71,6 +71,11 @@ impl Db {
             Opening::Failed(error) => Some(error.clone()),
             Opening::Underway | Opening::Done => None,
         })
+    }
+
+    /// Starts a query on a table, or on some of its columns with a struct that derives `Row`.
+    pub fn select<R: Row>(self) -> Select<R::Table, R, Self> {
+        Select::new(self, R::COLUMNS)
     }
 
     /// Inserts a row, even if the result is not awaited. It fails if the primary key already exists.
