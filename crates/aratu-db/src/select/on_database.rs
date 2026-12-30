@@ -9,6 +9,7 @@ use serde::de::DeserializeOwned;
 
 use super::Select;
 use super::answer::Answer;
+use crate::advice::advise;
 use crate::operand::with_current_values;
 use crate::{Db, Operand, Table};
 
@@ -16,15 +17,15 @@ impl<T: Table, R: DeserializeOwned + Send + 'static> Select<T, R, Db> {
     /// Returns the rows as a signal, which `list_of` accepts. It follows the table and the signals of the query until its
     /// scope ends.
     pub fn live(self) -> Live<R> {
+        advise::<T>(self.executor, &self.query, &self.columns);
         let (db, statement) = self.into_statement();
-        db.advise(T::NAME, &statement);
         follow(db, statement)
     }
 
     /// Reads the rows once.
     pub fn all(self) -> Pending<Vec<R>> {
+        advise::<T>(self.executor, &self.query, &self.columns);
         let (db, statement) = self.into_statement();
-        db.advise(T::NAME, &statement);
         let Statement { sql, params } = with_current_values(statement);
         db.database().query_in_order(sql, params)
     }

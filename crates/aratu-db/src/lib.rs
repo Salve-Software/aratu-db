@@ -1,6 +1,5 @@
 //! Typed SQLite tables and live queries for apps made with Aratu.
 
-#[cfg(debug_assertions)]
 mod advice;
 mod assigned;
 mod column;
