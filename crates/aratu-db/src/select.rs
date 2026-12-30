@@ -1,6 +1,7 @@
-//! Builds the queries on a table. `on_database` runs them.
+//! Builds the queries on a table. `on_database` and `in_transaction` run them.
 
 pub(crate) mod answer;
+mod in_transaction;
 mod on_database;
 
 use std::borrow::Cow;

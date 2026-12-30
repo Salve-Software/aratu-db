@@ -1,12 +1,12 @@
 use std::fmt;
 use std::marker::PhantomData;
 
-use aratu::{Ignorable, Signal, signal, spawn};
+use aratu::{Ignorable, Moment, Signal, signal, spawn};
 use aratu_db_core::Schema;
 use aratu_db_engine::{Changes, Database, Error, Live, LiveParams, Params, Pending};
 use serde::de::DeserializeOwned;
 
-use crate::{Row, Select, Table, UnfilteredDelete, Update, open};
+use crate::{Row, Select, Table, Transaction, UnfilteredDelete, Update, open};
 
 /// The database of an app. It is `Copy`, like a signal, so any closure can use it. Open it once, above the `stack`.
 ///
@@ -91,9 +91,19 @@ impl Db {
         self.database().execute(T::INSERT, row.into_values())
     }
 
+    /// Inserts all rows, or none of them if one fails.
+    pub fn insert_all<T: Table>(self, rows: Vec<T>) -> Pending<()> {
+        self.transaction(move |tx| tx.insert_all(rows))
+    }
+
     /// Inserts a row, or replaces the one with its primary key, even if that was deleted.
     pub fn upsert<T: Table>(self, row: T) -> Pending<Changes> {
         self.database().execute(T::UPSERT, row.into_values())
+    }
+
+    /// Inserts or replaces all rows, or none of them if one fails.
+    pub fn upsert_all<T: Table>(self, rows: Vec<T>) -> Pending<()> {
+        self.transaction(move |tx| tx.upsert_all(rows))
     }
 
     /// Starts an update. It also sets the `updated_at` column, unless `set` does.
@@ -104,6 +114,16 @@ impl Db {
     /// Starts a deletion. A deleted row stays in the table with a `deleted_at`, and typed queries no longer find it.
     pub fn delete<T: Table>(self) -> UnfilteredDelete<T, Self> {
         UnfilteredDelete::new(self)
+    }
+
+    /// Runs several statements on the thread of the database. An error undoes all of them.
+    pub fn transaction<A: Send + 'static>(
+        self,
+        statements: impl FnOnce(&mut Transaction<'_, '_>) -> Result<A, Error> + Send + 'static,
+    ) -> Pending<A> {
+        let now = Moment::now();
+        self.database()
+            .transaction(move |tx| statements(&mut Transaction::new(tx, now)))
     }
 
     /// Runs SQL that returns no rows, even if the result is not awaited.

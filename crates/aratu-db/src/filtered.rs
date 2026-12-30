@@ -2,10 +2,10 @@ use std::marker::PhantomData;
 
 use aratu::Moment;
 use aratu_db_core::{Condition as Node, DELETED_AT, Statement, update};
-use aratu_db_engine::{Changes, Pending, Value};
+use aratu_db_engine::{Changes, Error, Pending, Value};
 
 use crate::operand::with_current_values;
-use crate::{Condition, Db, Operand, Table};
+use crate::{Condition, Db, Operand, Table, Transaction};
 
 pub(crate) type Change = (&'static str, Value);
 
@@ -72,5 +72,14 @@ impl<T: Table> Filtered<T, Db> {
     pub fn run(self) -> Pending<Changes> {
         let (db, Statement { sql, params }) = self.into_statement(Moment::now());
         db.execute(sql, params)
+    }
+}
+
+impl<T: Table> Filtered<T, &mut Transaction<'_, '_>> {
+    /// Writes the change, and returns the number of changed rows.
+    pub fn run(self) -> Result<Changes, Error> {
+        let now = self.executor.now();
+        let (tx, Statement { sql, params }) = self.into_statement(now);
+        tx.execute(&sql, params)
     }
 }

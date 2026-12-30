@@ -16,6 +16,7 @@ mod operand;
 mod order;
 mod select;
 mod table;
+mod transaction;
 mod update;
 
 pub use aratu::Moment;
@@ -40,6 +41,7 @@ pub use order::Order;
 pub use select::Select;
 pub use select::answer::Answer;
 pub use table::{Row, Table};
+pub use transaction::Transaction;
 pub use update::{UnfilteredUpdate, Update};
 
 /// What most files of an app import.
