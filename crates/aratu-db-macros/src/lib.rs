@@ -1,6 +1,7 @@
 //! The derive macros of `aratu-db`, which re-exports and documents them.
 
 mod attributes;
+mod column_enum;
 mod row;
 mod serde_attributes;
 mod table;
@@ -26,4 +27,10 @@ pub fn derive_table(input: TokenStream) -> TokenStream {
 #[proc_macro_derive(Row, attributes(row))]
 pub fn derive_row(input: TokenStream) -> TokenStream {
     derive(&parse_macro_input!(input), row::expand)
+}
+
+/// Stores an enum in a column, as the text that `serde` writes for it.
+#[proc_macro_derive(ColumnEnum)]
+pub fn derive_column_enum(input: TokenStream) -> TokenStream {
+    derive(&parse_macro_input!(input), column_enum::expand)
 }
