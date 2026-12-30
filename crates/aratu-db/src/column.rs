@@ -2,6 +2,7 @@ use std::fmt;
 use std::marker::PhantomData;
 
 use aratu_db_core::{Comparison, Condition as Node};
+use aratu_db_engine::Value;
 
 use crate::{Condition, Field, IntoOperand, Operand, Order};
 
@@ -76,6 +77,19 @@ impl<T, V: Field> Column<T, V> {
     }
 }
 
+impl<T, V: Field<Base = String>> Column<T, V> {
+    /// Matches a pattern, in which `%` is any text and `_` any character. It ignores the case of ASCII letters.
+    pub fn like<Marker>(self, pattern: impl IntoOperand<String, Marker>) -> Condition<T> {
+        self.compare(Comparison::Like, pattern.into_operand())
+    }
+
+    /// Finds a text anywhere in the column, as for a search field. It ignores the case of ASCII letters.
+    pub fn contains<Marker>(self, text: impl IntoOperand<String, Marker>) -> Condition<T> {
+        let text = text.into_operand().map(escape_wildcards);
+        Condition::new(Node::Contains(self.name, text))
+    }
+}
+
 impl<T, V: Field> Column<T, Option<V>> {
     pub fn is_null(self) -> Condition<T> {
         Condition::new(Node::IsNull(self.name))
@@ -84,4 +98,18 @@ impl<T, V: Field> Column<T, Option<V>> {
     pub fn is_not_null(self) -> Condition<T> {
         Condition::new(Node::IsNotNull(self.name))
     }
+}
+
+fn escape_wildcards(text: Value) -> Value {
+    let Value::Text(text) = text else {
+        return text;
+    };
+    let mut escaped = String::with_capacity(text.len());
+    for letter in text.chars() {
+        if matches!(letter, '\\' | '%' | '_') {
+            escaped.push('\\');
+        }
+        escaped.push(letter);
+    }
+    Value::Text(escaped)
 }

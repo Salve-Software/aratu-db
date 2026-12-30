@@ -14,6 +14,10 @@ impl Operand {
     pub(crate) fn fixed(value: Value) -> Self {
         Self(value)
     }
+
+    pub(crate) fn map(self, change: fn(Value) -> Value) -> Self {
+        Self(change(self.0))
+    }
 }
 
 pub(crate) fn with_current_values(statement: Statement<Operand>) -> Statement<Value> {

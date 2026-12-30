@@ -41,6 +41,24 @@ fn an_optional_column_is_compared_by_its_inner_value() {
 }
 
 #[test]
+fn like_and_contains_find_parts_of_a_text() {
+    assert_found([
+        (Task::title.like("m%"), "a"),
+        (Task::title.contains("rea"), "b"),
+        (Task::title.contains(""), "abc"),
+    ]);
+}
+
+#[test]
+fn contains_takes_wildcards_literally() {
+    assert_found([
+        (Task::title.contains("%"), "c"),
+        (Task::title.contains("_"), ""),
+        (Task::title.contains("\\"), ""),
+    ]);
+}
+
+#[test]
 fn conditions_can_be_combined() {
     let (milk, shared) = (Task::title.eq("Milk"), Task::is_shared.eq(true));
     assert_found([
