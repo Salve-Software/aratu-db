@@ -5,6 +5,9 @@ use super::existing::{ExistingColumn, ExistingTable};
 use super::value_for_existing_rows;
 use crate::schema::{ColumnSchema, TableSchema};
 
+const RECREATE: &str =
+    "or add `#[table(recreate)]` to delete its rows, if they can be fetched again";
+
 pub(super) fn find(table: &TableSchema, existing: &ExistingTable<'_>) -> Vec<String> {
     let mut problems = Vec::new();
     problems.extend(primary_key_problem(table, existing));
@@ -44,7 +47,7 @@ fn primary_key_problem(table: &TableSchema, existing: &ExistingTable<'_>) -> Opt
         format!("its primary key is {}", names.join(", "))
     };
     Some(format!(
-        "table `{}`: {current}, but the app declares `{}`. A primary key cannot change: declare the old one",
+        "table `{}`: {current}, but the app declares `{}`. A primary key cannot change: declare the old one, {RECREATE}",
         table.name, table.primary_key
     ))
 }
@@ -64,7 +67,7 @@ fn type_problem(
     };
     Some(format!(
         "table `{}`: the column `{}` {current}, but the app declares {sql_type}. A column cannot change its type: add one \
-         with another name",
+         with another name, {RECREATE}",
         table.name, declared.name
     ))
 }

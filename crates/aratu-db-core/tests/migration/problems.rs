@@ -1,6 +1,6 @@
 use aratu_db_core::{ColumnSchema, TableSchema};
 
-use crate::database::{Database, ID, ITEMS, SIZE, TITLE};
+use crate::database::{Database, ID, ITEMS, NOTE, SIZE, TITLE};
 
 const NUMERIC_TITLE: ColumnSchema = ColumnSchema {
     name: "title",
@@ -68,4 +68,18 @@ fn all_problems_are_reported_at_once() {
         .try_migrate(both)
         .expect_err("two problems");
     assert_eq!(error.lines().count(), 3, "{error}");
+}
+
+#[test]
+fn a_table_that_can_be_recreated_loses_its_rows_instead() {
+    let database = Database::with(ITEMS);
+    database.run("INSERT INTO items (id, title) VALUES ('a', 'Milk')");
+    database.migrate(TableSchema {
+        primary_key: "title",
+        columns: &[ID, NUMERIC_TITLE, NOTE],
+        can_recreate: true,
+        ..ITEMS
+    });
+    assert_eq!(database.columns(), ["id", "title", "note", "deleted_at"]);
+    assert!(database.texts("SELECT id FROM items").is_empty());
 }

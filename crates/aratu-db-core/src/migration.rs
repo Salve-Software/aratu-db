@@ -8,6 +8,7 @@ mod problems;
 use std::fmt;
 
 use crate::ddl;
+use crate::quote::quoted;
 use crate::schema::{ColumnSchema, Schema, TableSchema};
 use existing::Existing;
 
@@ -43,6 +44,9 @@ pub fn plan_migration(schema: &Schema, existing: &Existing) -> Result<Vec<String
         let found = problems::find(table, &existing);
         if found.is_empty() {
             statements.extend(alter::alter(table, &existing));
+        } else if table.can_recreate {
+            statements.push(format!("DROP TABLE {}", quoted(table.name)));
+            statements.extend(create(table));
         } else {
             problems.extend(found);
         }
