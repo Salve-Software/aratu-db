@@ -1,6 +1,7 @@
 //! The derive macros of `aratu-db`, which re-exports and documents them.
 
 mod attributes;
+mod row;
 mod serde_attributes;
 mod table;
 
@@ -19,4 +20,10 @@ fn derive(input: &DeriveInput, expand: Expand) -> TokenStream {
 #[proc_macro_derive(Table, attributes(table, column))]
 pub fn derive_table(input: TokenStream) -> TokenStream {
     derive(&parse_macro_input!(input), table::expand)
+}
+
+/// Reads some columns of a table into a struct.
+#[proc_macro_derive(Row, attributes(row))]
+pub fn derive_row(input: TokenStream) -> TokenStream {
+    derive(&parse_macro_input!(input), row::expand)
 }

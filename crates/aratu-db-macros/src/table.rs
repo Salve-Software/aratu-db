@@ -198,7 +198,7 @@ fn checked_name(name: &LitStr) -> Result<String> {
     Ok(text)
 }
 
-fn quoted_list<'a>(names: impl Iterator<Item = &'a str>) -> String {
+pub(crate) fn quoted_list<'a>(names: impl Iterator<Item = &'a str>) -> String {
     let names: Vec<_> = names.map(|name| format!("\"{name}\"")).collect();
     names.join(", ")
 }
