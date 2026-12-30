@@ -15,12 +15,14 @@ impl<T: Table, R: DeserializeOwned + Send + 'static> Select<T, R, Db> {
     /// scope ends.
     pub fn live(self) -> Live<R> {
         let (db, statement) = self.into_statement();
+        db.advise(T::NAME, &statement);
         follow(db, statement)
     }
 
     /// Reads the rows once.
     pub fn all(self) -> Pending<Vec<R>> {
         let (db, statement) = self.into_statement();
+        db.advise(T::NAME, &statement);
         let Statement { sql, params } = with_current_values(statement);
         db.query(sql, params)
     }

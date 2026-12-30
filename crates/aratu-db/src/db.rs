@@ -2,11 +2,11 @@ use std::fmt;
 use std::marker::PhantomData;
 
 use aratu::{Ignorable, Moment, Signal, signal, spawn};
-use aratu_db_core::Schema;
+use aratu_db_core::{Schema, Statement};
 use aratu_db_engine::{Changes, Database, Error, Live, LiveParams, Params, Pending};
 use serde::de::DeserializeOwned;
 
-use crate::{Row, Select, Table, Transaction, UnfilteredDelete, Update, open};
+use crate::{Operand, Row, Select, Table, Transaction, UnfilteredDelete, Update, open};
 
 /// The database of an app. It is `Copy`, like a signal, so any closure can use it. Open it once, above the `stack`.
 ///
@@ -158,4 +158,13 @@ impl Db {
     pub fn database(self) -> Database {
         self.database.get_untracked()
     }
+
+    #[cfg(debug_assertions)]
+    pub(crate) fn advise(self, table: &'static str, statement: &Statement<Operand>) {
+        crate::advice::advise(&self.database(), table, statement);
+    }
+
+    #[cfg(not(debug_assertions))]
+    #[expect(clippy::unused_self, reason = "a debug build uses it")]
+    pub(crate) fn advise(self, _: &'static str, _: &Statement<Operand>) {}
 }
