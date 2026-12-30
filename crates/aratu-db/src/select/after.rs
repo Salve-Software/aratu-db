@@ -84,7 +84,7 @@ impl<T: Table, R: DeserializeOwned + Send + 'static> After<T, R, Db> {
     pub fn all(self) -> Pending<Vec<R>> {
         let (db, statements, limit) = self.into_statements();
         match <[_; 1]>::try_from(statements) {
-            Ok([Statement { sql, params }]) => db.query(sql, params),
+            Ok([Statement { sql, params }]) => db.database().query_in_order(sql, params),
             Err(statements) => db.transaction(move |tx| read_until(tx, statements, limit)),
         }
     }
@@ -116,7 +116,7 @@ fn read_until<R: DeserializeOwned>(
     let limit = limit.unwrap_or(usize::MAX);
     let mut rows = Vec::new();
     for Statement { sql, params } in ranges {
-        rows.extend(tx.query::<R>(&sql, params)?);
+        rows.extend(tx.query_in_order::<R>(&sql, params)?);
         if rows.len() >= limit {
             break;
         }

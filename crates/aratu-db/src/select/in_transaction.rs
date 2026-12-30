@@ -12,7 +12,7 @@ impl<T: Table, R: DeserializeOwned> Select<T, R, &mut Transaction<'_, '_>> {
     pub fn all(self) -> Result<Vec<R>, Error> {
         let (tx, statement) = self.into_statement();
         let Statement { sql, params } = with_current_values(statement);
-        tx.query(&sql, params)
+        tx.query_in_order(&sql, params)
     }
 
     pub fn first(self) -> Result<Option<R>, Error> {

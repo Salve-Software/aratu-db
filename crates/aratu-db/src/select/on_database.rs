@@ -1,5 +1,7 @@
 //! Queries of the UI thread. The database answers them from its own thread.
 
+use std::sync::Arc;
+
 use aratu::{Memo, memo};
 use aratu_db_core::Statement;
 use aratu_db_engine::{Live, Pending};
@@ -24,7 +26,7 @@ impl<T: Table, R: DeserializeOwned + Send + 'static> Select<T, R, Db> {
         let (db, statement) = self.into_statement();
         db.advise(T::NAME, &statement);
         let Statement { sql, params } = with_current_values(statement);
-        db.query(sql, params)
+        db.database().query_in_order(sql, params)
     }
 
     /// Reads the first row, if there is one.
@@ -49,8 +51,10 @@ impl<T: Table, R: DeserializeOwned + Send + 'static> Select<T, R, Db> {
 
 fn follow<R: DeserializeOwned + Send + 'static>(db: Db, statement: Statement<Operand>) -> Live<R> {
     let Statement { sql, params } = statement;
-    db.live(&sql, move || {
-        params.iter().map(Operand::get).collect::<Vec<_>>()
+    let sql = Arc::<str>::from(sql);
+    db.database().live_in_order(move || {
+        let params: Vec<_> = params.iter().map(Operand::get).collect();
+        (Arc::clone(&sql), params)
     })
 }
 
