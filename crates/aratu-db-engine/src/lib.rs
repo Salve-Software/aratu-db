@@ -4,6 +4,7 @@ mod error;
 mod first_answer;
 mod live;
 mod row;
+mod runtime;
 #[cfg(feature = "hosted")]
 mod shared;
 mod store;
@@ -22,7 +23,7 @@ use std::task::{Context, Poll};
 use std::thread;
 
 use aratu::system::data_directory;
-use aratu::{Ignorable, MayBeIgnored, Reply, is_taped, listen, reply, work_guard};
+use aratu::{Ignorable, MayBeIgnored, Reply, listen, reply, work_guard};
 use serde::de::DeserializeOwned;
 
 pub use error::Error;
@@ -145,7 +146,7 @@ impl Database {
         };
         let _ = self.jobs.send(Job {
             run: Box::new(run),
-            is_alone: is_taped(),
+            is_alone: runtime::is_recorded(),
         });
     }
 }

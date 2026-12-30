@@ -3,7 +3,9 @@
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use aratu::{Headless, fact_of_now, has_slow_disk, is_opening, is_played};
+use aratu::Headless;
+
+use crate::runtime;
 
 // About a frame.
 const LONGEST_WAIT: Duration = Duration::from_millis(12);
@@ -26,7 +28,7 @@ pub(crate) struct FirstAnswer<T> {
 fn longest_wait() -> Duration {
     if Headless::is_running() {
         LONGEST_WAIT_IN_TESTS
-    } else if is_opening() {
+    } else if runtime::is_launching() {
         LONGEST_WAIT_AT_LAUNCH
     } else {
         LONGEST_WAIT
@@ -35,7 +37,7 @@ fn longest_wait() -> Duration {
 
 impl<T> FirstAnswer<T> {
     pub(crate) fn new() -> Arc<Self> {
-        let state = if has_slow_disk() {
+        let state = if runtime::has_slow_disk() {
             State::Late
         } else {
             State::Awaited
@@ -61,8 +63,9 @@ impl<T> FirstAnswer<T> {
     }
 
     pub(crate) fn wait(&self, if_it_was_late: impl FnOnce(T)) -> Option<T> {
-        let mut awaited = is_played().then(|| self.take_within(LONGEST_WAIT_AS_IT_IS_PLAYED));
-        let was_in_time = fact_of_now("first rows", || {
+        let mut awaited =
+            runtime::is_replayed().then(|| self.take_within(LONGEST_WAIT_AS_IT_IS_PLAYED));
+        let was_in_time = runtime::recorded_fact("first rows", || {
             awaited
                 .get_or_insert_with(|| self.take_within(longest_wait()))
                 .is_some()
