@@ -1,6 +1,6 @@
 use std::hash::Hash;
 
-use aratu::{Element, Signal, list_of};
+use aratu::{Element, Signal, effect, list_of, signal, untrack};
 use aratu_db_engine::Pages;
 
 // A fast finger throws a list about this far in 100 ms, and a page takes less.
@@ -23,14 +23,25 @@ const DISTANCE_TO_THE_END: f32 = 800.0;
 /// ```
 ///
 /// What the user looks at stays in place when rows come above it. While the list is at its start, new rows show at once, and as
-/// many leave its end. Another list, such as a grid of its own, does the same with `near_end` and `at_start`.
+/// many leave its end. Another query shows its first rows, unless the app binds a `position` of its own. Another list, such as
+/// a grid of its own, does the same with `near_end`, `at_start` and `starts`.
 #[track_caller]
 pub fn infinite_list<R: Clone + PartialEq + 'static, K: Hash>(
     pages: Pages<R>,
     key: impl Fn(&R) -> K + 'static,
     row: impl Fn(Signal<R>) -> Element + 'static,
 ) -> Element {
+    let position = signal(0.0);
+    let mut starts = untrack(|| pages.starts());
+    effect(move || {
+        let now = pages.starts();
+        if now != starts {
+            starts = now;
+            position.update(|position| *position = 0.0);
+        }
+    });
     list_of(pages, key, row)
+        .position(position)
         .near_start(0.0, pages.at_start())
         .near_end(DISTANCE_TO_THE_END, pages.near_end())
 }

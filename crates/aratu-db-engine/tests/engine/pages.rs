@@ -273,10 +273,12 @@ fn another_query_begins_with_its_first_page() {
     let query = move || ByTitle::with(&search.get(), is_descending.get());
     let notes: Pages<Note> = database.pages(PAGE, query);
     fetch(&mut app, notes);
+    assert_eq!(notes.starts(), 1);
     is_descending.set(true);
     assert_shows(notes, "000", "019", 20);
     app.settle();
     assert_shows(notes, "049", "040", PAGE);
+    assert_eq!(notes.starts(), 2);
     fetch(&mut app, notes);
     assert_shows(notes, "049", "030", 20);
     search.set("1".into());
@@ -295,7 +297,7 @@ fn the_same_query_keeps_its_pages() {
     search.set("0 ");
     app.settle();
     assert_shows(notes, "000", "019", 20);
-    assert_eq!(updates.get(), 1);
+    assert_eq!((updates.get(), notes.starts()), (1, 1));
 }
 
 #[test]
