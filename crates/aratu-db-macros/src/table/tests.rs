@@ -61,6 +61,28 @@ fn a_table_has_exactly_one_primary_key() {
 }
 
 #[test]
+fn an_index_lists_existing_columns_and_is_declared_once() {
+    assert_refused(&[
+        (
+            r#"#[table(name = "a", index = [b])] struct A { KEY }"#,
+            "`A` has no column `b`",
+        ),
+        (
+            r#"#[table(name = "a", index = [])] struct A { KEY }"#,
+            "at least one column",
+        ),
+        (
+            r#"#[table(name = "a", index = [id], index = [id])] struct A { KEY }"#,
+            "declared twice",
+        ),
+        (
+            r#"#[table(name = "a", unique = [b])] struct A { KEY, #[column(unique)] b: i64 }"#,
+            "declared twice",
+        ),
+    ]);
+}
+
+#[test]
 fn reserved_column_names_are_refused() {
     assert_refused(&[
         (

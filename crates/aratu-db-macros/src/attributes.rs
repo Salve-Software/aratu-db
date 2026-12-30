@@ -1,19 +1,28 @@
 //! Parses `#[table(…)]` and `#[column(…)]`.
 
 use syn::meta::ParseNestedMeta;
-use syn::{Data, DeriveInput, Error, Expr, Field, Fields, LitStr, Result};
+use syn::punctuated::Punctuated;
+use syn::{Data, DeriveInput, Error, Expr, Field, Fields, Ident, LitStr, Result, Token, bracketed};
 
-const UNKNOWN_IN_TABLE: &str = "expected `name`";
-const UNKNOWN_IN_COLUMN: &str = "expected `primary_key` or `default`";
+const UNKNOWN_IN_TABLE: &str = "expected `name`, `index = […]` or `unique = […]`";
+const UNKNOWN_IN_COLUMN: &str = "expected `primary_key`, `unique`, `index` or `default`";
 
 #[derive(Default)]
 pub(crate) struct TableAttributes {
     pub(crate) name: Option<LitStr>,
+    pub(crate) indexes: Vec<IndexAttribute>,
+}
+
+pub(crate) struct IndexAttribute {
+    pub(crate) columns: Vec<Ident>,
+    pub(crate) is_unique: bool,
 }
 
 #[derive(Default)]
 pub(crate) struct ColumnAttributes {
     pub(crate) is_primary_key: bool,
+    pub(crate) is_unique: bool,
+    pub(crate) is_indexed: bool,
     pub(crate) default: Option<Expr>,
 }
 
@@ -33,10 +42,30 @@ impl TableAttributes {
     fn read(&mut self, meta: &ParseNestedMeta<'_>) -> Result<()> {
         if meta.path.is_ident("name") {
             self.name = Some(meta.value()?.parse()?);
+        } else if meta.path.is_ident("index") {
+            self.indexes.push(IndexAttribute::read(meta, false)?);
+        } else if meta.path.is_ident("unique") {
+            self.indexes.push(IndexAttribute::read(meta, true)?);
         } else {
             return Err(meta.error(UNKNOWN_IN_TABLE));
         }
         Ok(())
+    }
+}
+
+impl IndexAttribute {
+    fn read(meta: &ParseNestedMeta<'_>, is_unique: bool) -> Result<Self> {
+        let list;
+        let value = meta.value()?;
+        bracketed!(list in value);
+        let columns = Punctuated::<Ident, Token![,]>::parse_terminated(&list)?;
+        if columns.is_empty() {
+            return Err(meta.error("an index needs at least one column"));
+        }
+        Ok(Self {
+            columns: columns.into_iter().collect(),
+            is_unique,
+        })
     }
 }
 
@@ -56,6 +85,10 @@ impl ColumnAttributes {
     fn read(&mut self, meta: &ParseNestedMeta<'_>) -> Result<()> {
         if meta.path.is_ident("primary_key") {
             self.is_primary_key = true;
+        } else if meta.path.is_ident("unique") {
+            self.is_unique = true;
+        } else if meta.path.is_ident("index") {
+            self.is_indexed = true;
         } else if meta.path.is_ident("default") {
             self.default = Some(meta.value()?.parse()?);
         } else {

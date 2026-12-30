@@ -1,6 +1,7 @@
 //! `#[derive(Table)]`: a constant for each column, the schema, and the statements that write a row.
 
 mod column;
+mod index;
 #[cfg(test)]
 mod tests;
 
@@ -18,6 +19,7 @@ const RESERVED_PREFIXES: [&str; 2] = ["sqlite_", "_aratu_db"];
 struct Table<'a> {
     input: &'a DeriveInput,
     name: String,
+    attributes: TableAttributes,
     columns: Vec<Column<'a>>,
 }
 
@@ -42,6 +44,7 @@ impl<'a> Table<'a> {
         Ok(Self {
             input,
             name: checked_name(name)?,
+            attributes,
             columns,
         })
     }
@@ -99,7 +102,7 @@ impl<'a> Table<'a> {
         let (key_ident, key_kind) = (key.ident, key.kind);
         let fields: Vec<_> = self.columns.iter().map(|column| column.ident).collect();
         let positions = 0..fields.len();
-        let schema = self.schema(key);
+        let schema = self.schema(key)?;
         let insert = self.insert();
         let upsert = format!("{insert} {}", self.on_conflict(key));
         Ok(quote! {
@@ -129,19 +132,20 @@ impl<'a> Table<'a> {
         })
     }
 
-    fn schema(&self, key: &Column<'_>) -> TokenStream {
+    fn schema(&self, key: &Column<'_>) -> Result<TokenStream> {
         let (name, key) = (&self.name, &key.name);
         let columns = self.columns.iter().map(Column::schema);
-        quote! {
+        let indexes = index::schemas(self)?;
+        Ok(quote! {
             ::aratu_db::macros::TableSchema {
                 name: #name,
                 primary_key: #key,
                 columns: &[#(#columns),*],
-                indexes: &[],
+                indexes: &[#(#indexes),*],
                 relations: &[],
                 can_recreate: false,
             }
-        }
+        })
     }
 
     fn column_list(&self) -> String {
