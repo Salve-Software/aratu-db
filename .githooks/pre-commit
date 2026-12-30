@@ -1,0 +1,5 @@
+#!/bin/sh
+# Refuses a commit that the first part of the checks would refuse. To use it:
+#   git config core.hooksPath .githooks
+set -eu
+exec sh scripts/check.sh source
