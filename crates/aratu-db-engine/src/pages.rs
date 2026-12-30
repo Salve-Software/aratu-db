@@ -30,6 +30,7 @@ pub trait PagedQuery: PartialEq + Send + 'static {
 struct State {
     has_next: bool,
     answered: u32,
+    starts: u32,
 }
 
 /// The rows of a query that are loaded so far, as a signal that `list_of` accepts. It has all that a `Live` has, follows the
@@ -71,6 +72,12 @@ impl<T> Pages<T> {
         }
     }
 
+    /// Returns how many queries the rows were of so far. A list that scrolls to its start when this changes shows the first rows
+    /// of another query, as after another word was searched. Reactive.
+    pub fn starts(self) -> u32 {
+        self.state.get().starts
+    }
+
     /// Returns the signal for `near_end` of a list: `near_end(600.0, tasks.near_end())`. While it is `true`, the next page is
     /// loaded.
     pub fn near_end(self) -> Signal<bool> {
@@ -101,6 +108,7 @@ impl<T> Pages<T> {
                     rows,
                     has_next,
                     answered,
+                    starts,
                 } = loaded;
                 if !matches!(rows, News::None) {
                     self.is_near_end.set(false);
@@ -110,7 +118,11 @@ impl<T> Pages<T> {
                     News::More(rows) => self.rows.append(rows),
                     News::All(rows) => old = self.rows.replace(rows),
                 }
-                self.state.set(State { has_next, answered });
+                self.state.set(State {
+                    has_next,
+                    answered,
+                    starts,
+                });
             }
             Err(error) => {
                 self.rows.fail(error);

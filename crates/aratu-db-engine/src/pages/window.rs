@@ -24,6 +24,7 @@ pub(super) struct Loaded<T> {
     pub(super) rows: News<T>,
     pub(super) has_next: bool,
     pub(super) answered: u32,
+    pub(super) starts: u32,
 }
 
 #[derive(Clone, Default)]
@@ -72,6 +73,7 @@ struct Extent {
     wanted: usize,
     asked: u32,
     answered: u32,
+    starts: u32,
     is_at_start: bool,
     is_known: bool,
     loaded: Rows,
@@ -85,6 +87,7 @@ impl Extent {
             wanted: page,
             asked: 0,
             answered: 0,
+            starts: 0,
             is_at_start: true,
             is_known: false,
             loaded: Rows::default(),
@@ -121,6 +124,7 @@ impl Extent {
             rows,
             has_next: self.has_next,
             answered: self.answered,
+            starts: self.starts,
         }))
     }
 
@@ -229,6 +233,7 @@ impl<T, Q: PagedQuery> Window<T, Q> {
         self.extent = Extent {
             asked: self.extent.asked,
             answered: self.extent.answered,
+            starts: self.extent.starts + 1,
             is_at_start: self.extent.is_at_start,
             ..Extent::of_first_page(self.extent.page)
         };

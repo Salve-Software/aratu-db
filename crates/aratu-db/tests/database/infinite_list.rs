@@ -1,9 +1,9 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use aratu::{Headless, Signal, signal, text};
-use aratu_db::Pages;
+use aratu::{Element, Headless, Signal, signal, text};
 use aratu_db::prelude::*;
+use aratu_db::{Order, Pages};
 
 use crate::tables::{Project, Task, task};
 
@@ -25,17 +25,27 @@ fn tasks(numbers: impl Iterator<Item = u32>) -> Vec<Task> {
 }
 
 fn list_of_tasks(count: u32, page: u32) -> List {
+    let bind = |list: Element, position| list.position(position);
+    open_list(count, page, || Task::id.asc(), bind)
+}
+
+fn open_list(
+    count: u32,
+    page: u32,
+    order: impl Fn() -> Order<Task> + 'static,
+    bind: impl FnOnce(Element, Signal<f64>) -> Element + 'static,
+) -> List {
     let shown = Rc::new(RefCell::new(None));
     let place = Rc::clone(&shown);
     let mut app = Headless::new(VIEW[0], VIEW[1], 1.0, move || {
         let db = Db::open("list.db", tables![Project, Task]);
         db.insert_all(tasks(10_000..10_000 + count));
-        let tasks = db.select::<Task>().order_by(Task::id.asc()).pages(page);
+        let tasks = db.pages_with(page, move || db.select::<Task>().order_by(order()));
         let position = signal(0.0);
         *place.borrow_mut() = Some((db, tasks, position));
         let row = |task: Signal<Task>| text(move || task.get().title).height(ROW);
         let list = infinite_list(tasks, |task| task.id.clone(), row);
-        list.position(position).fill()
+        bind(list, position).fill()
     });
     app.settle();
     let (db, tasks, position) = shown.borrow_mut().take().expect("the list");
@@ -120,5 +130,30 @@ fn a_list_at_its_start_shows_new_rows_and_stays_as_long_as_it_was() {
     list.scroll_to(100.0);
     list.scroll_to(0.0);
     list.insert_above(0);
+    assert_eq!(list.count(), 40);
+}
+
+#[test]
+fn another_query_shows_its_first_rows_and_the_same_one_keeps_the_place() {
+    let (is_descending, is_touched) = (signal(false), signal(0));
+    let order = move || {
+        is_touched.get();
+        if is_descending.get() {
+            Task::id.desc()
+        } else {
+            Task::id.asc()
+        }
+    };
+    let mut list = open_list(200, 40, order, |list, _| list);
+    list.app.drag([150.0, 450.0], [150.0, 20.0], 0.2);
+    list.app.settle();
+    let before = list.in_sight();
+    assert_ne!(before[0].0, "Task 10000");
+    is_touched.set(1);
+    list.app.settle();
+    assert_eq!(list.in_sight(), before);
+    is_descending.set(true);
+    list.app.settle();
+    assert_eq!(list.in_sight()[0], ("Task 10199".into(), 0.0));
     assert_eq!(list.count(), 40);
 }
