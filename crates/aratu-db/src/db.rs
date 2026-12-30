@@ -6,7 +6,7 @@ use aratu_db_core::Schema;
 use aratu_db_engine::{Changes, Database, Error, Live, LiveParams, Params, Pending};
 use serde::de::DeserializeOwned;
 
-use crate::{Row, Select, Table, Update, open};
+use crate::{Row, Select, Table, UnfilteredDelete, Update, open};
 
 /// The database of an app. It is `Copy`, like a signal, so any closure can use it. Open it once, above the `stack`.
 ///
@@ -26,6 +26,7 @@ use crate::{Row, Select, Table, Update, open};
 ///     .live();
 /// db.insert(Task { id: 1, title: "Milk".into(), is_done: false });
 /// db.update::<Task>().set(Task::is_done, true).filter(Task::id.eq(1)).run();
+/// db.delete::<Task>().filter(Task::id.eq(1)).run();
 /// # }
 /// ```
 #[derive(Clone, Copy)]
@@ -98,6 +99,11 @@ impl Db {
     /// Starts an update. It also sets the `updated_at` column, unless `set` does.
     pub fn update<T: Table>(self) -> Update<T, Self> {
         Update::new(self)
+    }
+
+    /// Starts a deletion. A deleted row stays in the table with a `deleted_at`, and typed queries no longer find it.
+    pub fn delete<T: Table>(self) -> UnfilteredDelete<T, Self> {
+        UnfilteredDelete::new(self)
     }
 
     /// Runs SQL that returns no rows, even if the result is not awaited.

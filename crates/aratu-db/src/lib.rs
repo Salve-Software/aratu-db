@@ -5,6 +5,7 @@ mod column;
 mod columns;
 mod condition;
 mod db;
+mod delete;
 mod field;
 mod filtered;
 #[doc(hidden)]
@@ -30,6 +31,7 @@ pub use column::Column;
 pub use columns::Columns;
 pub use condition::{Condition, and, or};
 pub use db::Db;
+pub use delete::UnfilteredDelete;
 pub use field::{Clock, Field, Key, Listed};
 pub use filtered::Filtered;
 pub use operand::list::IntoList;

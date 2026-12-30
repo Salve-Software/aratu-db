@@ -1,7 +1,7 @@
 use std::marker::PhantomData;
 
 use aratu::Moment;
-use aratu_db_core::{Condition as Node, Statement, update};
+use aratu_db_core::{Condition as Node, DELETED_AT, Statement, update};
 use aratu_db_engine::{Changes, Pending, Value};
 
 use crate::operand::with_current_values;
@@ -9,11 +9,12 @@ use crate::{Condition, Db, Operand, Table};
 
 pub(crate) type Change = (&'static str, Value);
 
-/// An update that says which rows it changes.
+/// An update or a deletion that says which rows it changes.
 #[must_use = "nothing changes until `run`"]
 pub struct Filtered<T, Executor> {
     executor: Executor,
     changes: Vec<Change>,
+    is_deletion: bool,
     condition: Option<Node<Operand>>,
     marker: PhantomData<fn() -> T>,
 }
@@ -27,8 +28,16 @@ impl<T: Table, Executor> Filtered<T, Executor> {
         Self {
             executor,
             changes,
+            is_deletion: false,
             condition: condition.map(|condition| condition.node),
             marker: PhantomData,
+        }
+    }
+
+    pub(crate) fn delete(executor: Executor, condition: Option<Condition<T>>) -> Self {
+        Self {
+            is_deletion: true,
+            ..Self::update(executor, Vec::new(), condition)
         }
     }
 
@@ -43,6 +52,9 @@ impl<T: Table, Executor> Filtered<T, Executor> {
 
     fn into_statement(self, now: Moment) -> (Executor, Statement<Value>) {
         let mut changes = self.changes;
+        if self.is_deletion {
+            changes.push((DELETED_AT, now.into()));
+        }
         if let Some(written_at) = T::written_at(now)
             && changes.iter().all(|(name, _)| *name != written_at.0)
         {
