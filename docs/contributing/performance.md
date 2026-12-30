@@ -23,7 +23,8 @@ never the number of rows that a table or a list has:
 "Faster" and "no cost" only exist with a number. Each published number has a device, an OS, a build, a date and a command, and
 is in `docs/benchmarks/`.
 
-- **`--release`**, on a computer that does nothing else. Three runs, and the middle one of each number.
+- **`--release`**, which builds like the release of an app, on a computer that does nothing else. Three runs, and the middle one
+  of each number.
 - **Against SQL by hand.** `cargo run --release -p aratu-db-bench` runs both in turns.
 - **At a small size and at one that is ten times larger.** A cost that grows with the size of the table only shows at the larger.
 - **Numbers that are worse are published too.**
