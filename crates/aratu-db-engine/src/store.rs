@@ -13,8 +13,9 @@ use rusqlite::types::ValueRef;
 use rusqlite::{Connection, Row, params_from_iter};
 use serde::de::DeserializeOwned;
 
+use crate::row::{self, Columns};
 use crate::turns::CAN_RELOAD;
-use crate::{Error, Params, migrations, row};
+use crate::{Error, Params, migrations};
 
 const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_STATEMENTS: usize = 256;
@@ -154,6 +155,7 @@ impl Store {
         &mut self,
         sql: &str,
         params: &Params,
+        columns: Columns,
         mut on_row: impl FnMut(&Row<'_>) -> Result<(), Error>,
     ) -> Result<Vec<T>, Error> {
         let (values, _) = self.track(sql, |connection| {
@@ -162,7 +164,7 @@ impl Store {
             let mut values = Vec::new();
             while let Some(row) = rows.next()? {
                 on_row(row)?;
-                values.push(row::read(row)?);
+                values.push(row::read(row, columns)?);
             }
             Ok(values)
         })?;
@@ -209,7 +211,18 @@ impl Transaction<'_> {
         sql: &str,
         params: impl Into<Params>,
     ) -> Result<Vec<T>, Error> {
-        self.0.query(sql, &params.into(), |_| Ok(()))
+        let params = params.into();
+        self.0.query(sql, &params, Columns::ByName, |_| Ok(()))
+    }
+
+    /// Runs a query whose columns have the order of the fields of the struct, which is quicker than to find each by its name.
+    pub fn query_in_order<T: DeserializeOwned>(
+        &mut self,
+        sql: &str,
+        params: impl Into<Params>,
+    ) -> Result<Vec<T>, Error> {
+        let params = params.into();
+        self.0.query(sql, &params, Columns::InOrder, |_| Ok(()))
     }
 }
 

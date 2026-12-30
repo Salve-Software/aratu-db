@@ -13,6 +13,7 @@ use aratu::{
 use serde::de::DeserializeOwned;
 
 use crate::first_answer::FirstAnswer;
+use crate::row::Columns;
 use crate::store::{RowsHasher, Store};
 use crate::worker::{HashOfRowsSent, LiveQuery};
 use crate::{Database, Error, Params, runtime};
@@ -138,6 +139,7 @@ impl<T: Clone + 'static> IntoItems<T, FromSignal> for Live<T> {
 struct Query<T> {
     sql: Arc<str>,
     params: Params,
+    columns: Columns,
     deliver: Box<dyn Fn(Answer<T>) + Send>,
 }
 
@@ -145,7 +147,7 @@ impl<T: DeserializeOwned> Query<T> {
     fn run(&mut self, store: Result<&mut Store, Error>, sent: &mut HashOfRowsSent) {
         let mut hasher = RowsHasher::default();
         let answer = store.and_then(|store| {
-            let read = || store.query(&self.sql, &self.params, |row| hasher.add(row));
+            let read = || store.query(&self.sql, &self.params, self.columns, |row| hasher.add(row));
             catch_unwind(AssertUnwindSafe(read)).unwrap_or(Err(Error::Panicked))
         });
         if let Err(error) = &answer {
@@ -162,6 +164,7 @@ impl<T: DeserializeOwned> Query<T> {
 
 pub(crate) fn live<T: DeserializeOwned + Send + 'static>(
     database: &Database,
+    columns: Columns,
     statement: impl Fn() -> (Arc<str>, Params) + 'static,
 ) -> Live<T> {
     static LAST_ID: AtomicU64 = AtomicU64::new(0);
@@ -182,6 +185,7 @@ pub(crate) fn live<T: DeserializeOwned + Send + 'static>(
         let mut query = Query {
             sql: Arc::clone(&sql),
             params,
+            columns,
             deliver: Box::new(deliver),
         };
         let query = LiveQuery::new(id, sql, move |store, sent| query.run(store, sent));
