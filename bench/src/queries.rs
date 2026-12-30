@@ -2,40 +2,14 @@ use std::cell::RefCell;
 use std::hint::black_box;
 use std::sync::mpsc::channel;
 
+use aratu_db::Transaction;
 use aratu_db::database::Value;
 use aratu_db::prelude::*;
-use aratu_db::{Moment, Transaction};
-use serde::Deserialize;
 
 use crate::samples::Pair;
+use crate::tasks::{Task, tasks};
 
-const ROWS: usize = 10_000;
 const COLUMNS: &str = "\"id\", \"project_id\", \"title\", \"is_done\", \"notes\", \"updated_at\"";
-
-#[derive(Clone, PartialEq, Deserialize, Table)]
-#[table(name = "tasks", index = [project_id, updated_at], index = [updated_at])]
-struct Task {
-    #[column(primary_key)]
-    id: i64,
-    project_id: i64,
-    title: String,
-    is_done: bool,
-    notes: Option<String>,
-    #[column(updated_at)]
-    updated_at: Moment,
-}
-
-fn tasks() -> Vec<Task> {
-    let task = |id: i64| Task {
-        id,
-        project_id: id % 20,
-        title: format!("Task number {id}"),
-        is_done: id % 3 == 0,
-        notes: (id % 2 == 0).then(|| "A note of some words".to_owned()),
-        updated_at: Moment::from_unix_millis(1_760_000_000_000 + (id * 7_919 % 10_000) * 60_000),
-    };
-    (0..ROWS as i64).map(task).collect()
-}
 
 fn values(task: Task) -> Vec<Value> {
     vec![
