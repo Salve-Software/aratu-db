@@ -1,6 +1,6 @@
 [package]
 name = "aratu-db-bench"
-description = "Measures aratu-db."
+description = "Compares aratu-db with SQL by hand."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -20,7 +20,46 @@ impl Samples {
 
     pub(crate) fn print(mut self, name: &str) {
         let median = self.median_in_microseconds();
-        println!("{name:44} {median:9.2} µs");
+        println!("{name:44} {:12} {median:9.2} µs", "");
+    }
+}
+
+pub(crate) struct Pair {
+    by_hand: Samples,
+    typed: Samples,
+}
+
+impl Pair {
+    // The two take turns, so that other work of the computer slows both. The first rounds only fill the caches.
+    pub(crate) fn measure(
+        rounds: usize,
+        mut by_hand: impl FnMut(),
+        mut typed: impl FnMut(),
+    ) -> Self {
+        let warm_up = rounds / 10;
+        let mut pair = Self {
+            by_hand: Samples(Vec::with_capacity(rounds + warm_up)),
+            typed: Samples(Vec::with_capacity(rounds + warm_up)),
+        };
+        for round in 0..rounds + warm_up {
+            if round % 2 == 0 {
+                pair.by_hand.0.push(time(&mut by_hand));
+                pair.typed.0.push(time(&mut typed));
+            } else {
+                pair.typed.0.push(time(&mut typed));
+                pair.by_hand.0.push(time(&mut by_hand));
+            }
+        }
+        pair.by_hand.0.drain(..warm_up);
+        pair.typed.0.drain(..warm_up);
+        pair
+    }
+
+    pub(crate) fn print(mut self, name: &str) {
+        let by_hand = self.by_hand.median_in_microseconds();
+        let typed = self.typed.median_in_microseconds();
+        let difference = (typed / by_hand - 1.0) * 100.0;
+        println!("{name:44} {by_hand:9.2} µs {typed:9.2} µs {difference:+7.1}%");
     }
 }
 
