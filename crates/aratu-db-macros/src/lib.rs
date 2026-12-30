@@ -1,6 +1,7 @@
 //! The derive macros of `aratu-db`, which re-exports and documents them.
 
 mod attributes;
+mod serde_attributes;
 mod table;
 
 use proc_macro::TokenStream;

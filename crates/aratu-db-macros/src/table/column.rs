@@ -6,6 +6,7 @@ use syn::{Error, Field, Ident, Result, Type};
 
 use super::DELETED_AT;
 use crate::attributes::ColumnAttributes;
+use crate::serde_attributes::refuse_other_names;
 
 // SQLite resolves these names to the internal number of a row.
 const ROWID_NAMES: [&str; 3] = ["rowid", "oid", "_rowid_"];
@@ -19,6 +20,7 @@ pub(super) struct Column<'a> {
 
 impl<'a> Column<'a> {
     pub(super) fn read(field: &'a Field) -> Result<Self> {
+        refuse_other_names(&field.attrs)?;
         let ident = field.ident.as_ref();
         let ident = ident.ok_or_else(|| Error::new_spanned(field, "a column needs a name"))?;
         Ok(Self {

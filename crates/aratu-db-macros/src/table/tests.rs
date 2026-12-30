@@ -75,6 +75,25 @@ fn reserved_column_names_are_refused() {
 }
 
 #[test]
+fn serde_cannot_rename_a_column() {
+    let field = "the name of its field";
+    assert_refused(&[
+        (
+            r#"#[table(name = "a")] struct A { KEY, #[serde(rename = "c")] b: i64 }"#,
+            field,
+        ),
+        (
+            r#"#[table(name = "a")] #[serde(rename_all = "camelCase")] struct A { KEY }"#,
+            field,
+        ),
+        (
+            r#"#[table(name = "a")] struct A { KEY, #[serde(flatten)] b: B }"#,
+            field,
+        ),
+    ]);
+}
+
+#[test]
 fn an_unknown_attribute_lists_the_valid_ones() {
     assert_refused(&[
         (

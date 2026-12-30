@@ -9,6 +9,7 @@ use quote::quote;
 use syn::{DeriveInput, Error, LitStr, Result};
 
 use crate::attributes::{ColumnAttributes, TableAttributes, named_fields};
+use crate::serde_attributes::refuse_other_names;
 use column::Column;
 
 const DELETED_AT: &str = "deleted_at";
@@ -30,6 +31,7 @@ pub(crate) fn expand(input: &DeriveInput) -> Result<TokenStream> {
 
 impl<'a> Table<'a> {
     fn read(input: &'a DeriveInput) -> Result<Self> {
+        refuse_other_names(&input.attrs)?;
         let attributes = TableAttributes::of(input)?;
         let fields = named_fields(input, "a table")?;
         let columns = fields.map(Column::read).collect::<Result<_>>()?;
