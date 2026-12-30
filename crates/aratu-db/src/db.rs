@@ -1,0 +1,107 @@
+use std::fmt;
+use std::marker::PhantomData;
+
+use aratu::{Ignorable, Signal, signal, spawn};
+use aratu_db_core::Schema;
+use aratu_db_engine::{Changes, Database, Error, Live, LiveParams, Params, Pending};
+use serde::de::DeserializeOwned;
+
+use crate::open;
+
+/// The database of an app. It is `Copy`, like a signal, so any closure can use it. Open it once, above the `stack`.
+///
+/// ```no_run
+/// # use aratu_db::prelude::*;
+/// # use serde::Deserialize;
+/// # #[derive(Clone, PartialEq, Deserialize, Table)]
+/// # #[table(name = "tasks")]
+/// # struct Task { #[column(primary_key)] id: i64, title: String, is_done: bool }
+/// # fn example() {
+/// let db = Db::open("tasks.db", tables![Task]);
+/// # }
+/// ```
+#[derive(Clone, Copy)]
+pub struct Db {
+    database: Signal<Database>,
+    opening: Signal<Opening>,
+    not_send: PhantomData<*const ()>,
+}
+
+#[derive(Clone, PartialEq)]
+enum Opening {
+    Underway,
+    Done,
+    Failed(Error),
+}
+
+impl fmt::Debug for Db {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Db").finish_non_exhaustive()
+    }
+}
+
+impl Db {
+    /// Opens or creates the database file with this name, and migrates its tables if the declared ones changed. Queries can
+    /// start at once: they wait for the migration.
+    pub fn open(name: &str, schema: Schema) -> Self {
+        let database = Database::open_unversioned(name);
+        let migration = open::migrate(&database, schema);
+        let db = Self {
+            database: signal(database),
+            opening: signal(Opening::Underway),
+            not_send: PhantomData,
+        };
+        spawn(async move {
+            let result = migration.await;
+            db.opening
+                .set(result.map_or_else(Opening::Failed, |()| Opening::Done));
+        });
+        db
+    }
+
+    /// Returns whether the database is open and migrated. Queries do not have to wait for it. Reactive.
+    pub fn is_ready(self) -> bool {
+        self.opening.with(|opening| *opening == Opening::Done)
+    }
+
+    /// Returns why the database could not be opened or migrated. Reactive.
+    pub fn error(self) -> Option<Error> {
+        self.opening.with(|opening| match opening {
+            Opening::Failed(error) => Some(error.clone()),
+            Opening::Underway | Opening::Done => None,
+        })
+    }
+
+    /// Runs SQL that returns no rows, even if the result is not awaited.
+    pub fn execute(self, sql: impl Into<String>, params: impl Into<Params>) -> Pending<Changes> {
+        self.database().execute(sql, params)
+    }
+
+    /// Runs SQL that returns rows. It also finds deleted rows, unless it says `deleted_at IS NULL`.
+    pub fn query<R: DeserializeOwned + Send + 'static>(
+        self,
+        sql: impl Into<String>,
+        params: impl Into<Params>,
+    ) -> Pending<Vec<R>> {
+        self.database().query(sql, params)
+    }
+
+    /// Returns the rows of a query like `query`, and follows the tables that it reads until its scope ends.
+    pub fn live<R: DeserializeOwned + Send + 'static, Kind>(
+        self,
+        sql: &str,
+        params: impl LiveParams<Kind>,
+    ) -> Live<R> {
+        self.database().live(sql, params)
+    }
+
+    /// Calls `handler` with the names of the tables that were written, once for a burst of writes, until its scope ends.
+    pub fn on_change<R: Ignorable>(self, handler: impl FnMut(&[String]) -> R + 'static) {
+        self.database().on_change(handler);
+    }
+
+    /// Returns the database below this one, for code that takes a `Database`.
+    pub fn database(self) -> Database {
+        self.database.get_untracked()
+    }
+}
