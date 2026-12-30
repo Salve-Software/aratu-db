@@ -25,6 +25,13 @@ pub enum Count<P> {
 }
 
 impl<P> Count<P> {
+    fn map<Q>(&self, change: &mut impl FnMut(&P) -> Q) -> Count<Q> {
+        match self {
+            Self::Fixed(count) => Count::Fixed(*count),
+            Self::Param(param) => Count::Param(change(param)),
+        }
+    }
+
     fn write(self, sql: &mut String, params: &mut Vec<P>) {
         match self {
             Self::Fixed(count) => {
@@ -77,6 +84,17 @@ impl<P> Query<P> {
             column: key,
             is_descending: last.is_some_and(|last| last.is_descending),
         });
+    }
+
+    /// Returns the same query with the parameters that `change` returns.
+    pub fn map<Q>(&self, change: &mut impl FnMut(&P) -> Q) -> Query<Q> {
+        let condition = self.condition.as_ref();
+        Query {
+            condition: condition.map(|condition| condition.map(change)),
+            order: self.order.clone(),
+            limit: self.limit.as_ref().map(|limit| limit.map(change)),
+            offset: self.offset.as_ref().map(|offset| offset.map(change)),
+        }
     }
 
     /// Writes the query as SQL. `columns` is SQL too: a list of quoted names, or an expression.
@@ -191,6 +209,24 @@ mod tests {
             query.end_order_with("id");
             assert_eq!(query.order, expected);
         }
+    }
+
+    #[test]
+    fn a_query_with_other_parameters_is_written_the_same() {
+        let mut query = Query {
+            limit: Some(Count::Param(2)),
+            offset: Some(Count::Fixed(3)),
+            ..Query::default()
+        };
+        query.filter(Condition::Compare("size", Comparison::Greater, 1));
+        query.end_order_with("id");
+        let other = query.map(&mut |param| param.to_string());
+        let (one, other) = (
+            query.into_statement("tasks", "1"),
+            other.into_statement("tasks", "1"),
+        );
+        assert_eq!(one.sql, other.sql);
+        assert_eq!(other.params, ["1", "2"]);
     }
 
     #[test]

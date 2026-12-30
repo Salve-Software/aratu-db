@@ -63,6 +63,30 @@ impl<P> Condition<P> {
         }
     }
 
+    /// Returns the same condition with the parameters that `change` returns.
+    pub fn map<Q>(&self, change: &mut impl FnMut(&P) -> Q) -> Condition<Q> {
+        let mut all = |conditions: &[Self]| {
+            let conditions = conditions.iter();
+            conditions.map(|condition| condition.map(change)).collect()
+        };
+        match self {
+            Self::All(conditions) => Condition::All(all(conditions)),
+            Self::Any(conditions) => Condition::Any(all(conditions)),
+            Self::Not(condition) => Condition::Not(Box::new(condition.map(change))),
+            Self::Compare(column, comparison, param) => {
+                Condition::Compare(column, *comparison, change(param))
+            }
+            Self::CompareTuple(columns, comparison, params) => {
+                let params = params.iter().map(change).collect();
+                Condition::CompareTuple(columns.clone(), *comparison, params)
+            }
+            Self::Contains(column, param) => Condition::Contains(column, change(param)),
+            Self::IsIn(column, param) => Condition::IsIn(column, change(param)),
+            Self::IsNull(column) => Condition::IsNull(column),
+            Self::IsNotNull(column) => Condition::IsNotNull(column),
+        }
+    }
+
     // A list is a single parameter, so lists of any length share one prepared statement.
     pub(crate) fn write(self, sql: &mut String, params: &mut Vec<P>) {
         match self {
@@ -168,6 +192,20 @@ mod tests {
     fn empty_lists_match_every_row_or_none() {
         assert_eq!(written(Condition::All(Vec::new())).0, "1");
         assert_eq!(written(Condition::Any(Vec::new())).0, "0");
+    }
+
+    #[test]
+    fn a_condition_with_other_parameters_is_written_the_same() {
+        let tuple = Condition::CompareTuple(vec!["a", "b"], Comparison::Less, vec![1, 2]);
+        let list = Condition::IsIn("c", 3).or(Condition::Contains("d", 4));
+        let null = Condition::IsNull("e").or(Condition::IsNotNull("f"));
+        let all = tuple
+            .and(Condition::Not(Box::new(list)))
+            .and(null)
+            .and(is("g", 5));
+        let (sql, params) = written(all.map(&mut |param| param * 10));
+        assert_eq!(sql, written(all).0);
+        assert_eq!(params, [10, 20, 30, 40, 50]);
     }
 
     #[test]
