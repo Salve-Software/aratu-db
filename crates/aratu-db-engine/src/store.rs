@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 use std::hash::{BuildHasher, Hash, Hasher};
+use std::ops::ControlFlow;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
 use std::rc::Rc;
@@ -194,17 +195,30 @@ impl Store {
         columns: Columns,
         mut on_row: impl FnMut(&Row<'_>) -> Result<(), Error>,
     ) -> Result<Vec<T>, Error> {
-        let (values, _) = self.track(sql, |connection| {
-            let mut statement = connection.prepare_cached(sql)?;
-            let mut rows = statement.query(params_from_iter(&params.0))?;
-            let mut values = Vec::new();
-            while let Some(row) = rows.next()? {
-                on_row(row)?;
-                values.push(row::read(row, columns)?);
-            }
-            Ok(values)
+        let mut values = Vec::new();
+        self.each_row(sql, params, |row| {
+            on_row(row)?;
+            values.push(row::read(row, columns)?);
+            Ok(ControlFlow::Continue(()))
         })?;
         Ok(values)
+    }
+
+    pub(crate) fn each_row(
+        &mut self,
+        sql: &str,
+        params: &Params,
+        mut on_row: impl FnMut(&Row<'_>) -> Result<ControlFlow<()>, Error>,
+    ) -> Result<(), Error> {
+        self.track(sql, |connection| {
+            let mut statement = connection.prepare_cached(sql)?;
+            let mut rows = statement.query(params_from_iter(&params.0))?;
+            while let Some(row) = rows.next()?
+                && on_row(row)?.is_continue()
+            {}
+            Ok(())
+        })?;
+        Ok(())
     }
 
     pub(crate) fn transaction<R>(
@@ -262,6 +276,7 @@ impl Transaction<'_> {
     }
 }
 
+#[derive(Clone)]
 pub(crate) struct RowsHasher(FoldHasher<'static>);
 
 impl Default for RowsHasher {
