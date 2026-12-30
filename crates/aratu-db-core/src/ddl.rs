@@ -9,12 +9,13 @@ pub const DELETED_AT: &str = "deleted_at";
 const INDEX_SUFFIX: &str = "__index";
 const UNIQUE_SUFFIX: &str = "__unique";
 
-pub(crate) fn create_table(table: &TableSchema) -> String {
+pub(crate) fn create_table(table: &TableSchema, extra_columns: &[String]) -> String {
     let columns = table.columns.iter();
     let mut definitions: Vec<_> = columns
         .map(|column| column_definition(table, column))
         .collect();
     definitions.push(deleted_at_definition());
+    definitions.extend_from_slice(extra_columns);
     let name = quoted(table.name);
     format!("CREATE TABLE {name} ({})", definitions.join(", "))
 }

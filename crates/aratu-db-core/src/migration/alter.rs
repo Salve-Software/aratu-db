@@ -1,11 +1,15 @@
 //! Adds the missing columns of a table, creates its new indexes and drops the old ones.
 
 use super::existing::ExistingTable;
+use super::rebuild;
 use crate::ddl::{self, DELETED_AT};
 use crate::quote::quoted;
 use crate::schema::{ColumnSchema, TableSchema};
 
 pub(super) fn alter(table: &TableSchema, existing: &ExistingTable<'_>) -> Vec<String> {
+    if rebuild::is_needed(table, existing) {
+        return rebuild::rebuild(table, existing);
+    }
     let mut statements = add_columns(table, existing);
     statements.extend(alter_indexes(table, existing));
     statements

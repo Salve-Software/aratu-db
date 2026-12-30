@@ -4,6 +4,7 @@ mod affinity;
 mod alter;
 pub(crate) mod existing;
 mod problems;
+mod rebuild;
 
 use std::fmt;
 
@@ -59,7 +60,7 @@ pub fn plan_migration(schema: &Schema, existing: &Existing) -> Result<Vec<String
 }
 
 fn create(table: &TableSchema) -> Vec<String> {
-    let mut statements = vec![ddl::create_table(table)];
+    let mut statements = vec![ddl::create_table(table, &[])];
     statements.extend(ddl::create_indexes(table));
     statements
 }

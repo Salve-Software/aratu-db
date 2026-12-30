@@ -5,3 +5,4 @@ mod create;
 mod database;
 mod indexes;
 mod problems;
+mod rebuild;
