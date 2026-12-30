@@ -62,6 +62,12 @@ impl Database {
         self.texts("SELECT name FROM pragma_table_info('items')")
     }
 
+    pub(crate) fn indexes(&self) -> Vec<String> {
+        let sql =
+            "SELECT name FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL ORDER BY name";
+        self.texts(sql)
+    }
+
     pub(crate) fn try_migrate(&self, table: TableSchema) -> Result<Vec<String>, String> {
         let table: &'static TableSchema = Box::leak(Box::new(table));
         let schema = Schema::new(Box::leak(Box::new([table])));

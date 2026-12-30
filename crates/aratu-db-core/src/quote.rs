@@ -16,6 +16,11 @@ pub(crate) fn quoted(name: &str) -> String {
     sql
 }
 
+pub(crate) fn quoted_list<'a>(names: impl IntoIterator<Item = &'a str>) -> String {
+    let names: Vec<_> = names.into_iter().map(quoted).collect();
+    names.join(", ")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -23,5 +28,6 @@ mod tests {
     #[test]
     fn quotes_in_a_name_are_escaped() {
         assert_eq!(quoted("a\"b"), "\"a\"\"b\"");
+        assert_eq!(quoted_list(["a", "b"]), "\"a\", \"b\"");
     }
 }

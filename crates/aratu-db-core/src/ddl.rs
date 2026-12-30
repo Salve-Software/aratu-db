@@ -1,10 +1,13 @@
-//! The statements that create tables.
+//! The statements that create tables, columns and indexes.
 
-use crate::quote::quoted;
-use crate::schema::{ColumnSchema, TableSchema};
+use crate::quote::{quoted, quoted_list};
+use crate::schema::{ColumnSchema, IndexSchema, TableSchema};
 
 /// The column of every table that stores when a row was deleted. It is `NULL` until then.
 pub const DELETED_AT: &str = "deleted_at";
+
+const INDEX_SUFFIX: &str = "__index";
+const UNIQUE_SUFFIX: &str = "__unique";
 
 pub(crate) fn create_table(table: &TableSchema) -> String {
     let columns = table.columns.iter();
@@ -33,4 +36,41 @@ pub(crate) fn column_definition(table: &TableSchema, column: &ColumnSchema) -> S
 
 pub(crate) fn deleted_at_definition() -> String {
     format!("{} TEXT", quoted(DELETED_AT))
+}
+
+// A relation gets an index of its own, unless a declared one already starts with its column.
+pub(crate) fn create_indexes(table: &TableSchema) -> Vec<String> {
+    let has_index = |column: &str| {
+        let mut plain = table.indexes.iter().filter(|index| !index.is_unique);
+        plain.any(|index| index.columns.first() == Some(&column))
+    };
+    let declared = table.indexes.iter().copied();
+    let relations = table.relations.iter();
+    let relations = relations.filter(|relation| !has_index(relation.column));
+    let of_relations = relations.map(|relation| IndexSchema {
+        columns: std::slice::from_ref(&relation.column),
+        is_unique: false,
+    });
+    let all = declared.chain(of_relations);
+    all.map(|index| create_index(table, &index)).collect()
+}
+
+// Deleted rows stay in the table, so a unique index has to ignore them.
+fn create_index(table: &TableSchema, index: &IndexSchema) -> String {
+    let columns = quoted_list(index.columns.iter().copied());
+    let prefix = index_prefix(table.name);
+    let name = index.columns.join("__");
+    let table = quoted(table.name);
+    if index.is_unique {
+        let name = quoted(&format!("{prefix}{name}{UNIQUE_SUFFIX}"));
+        let deleted_at = quoted(DELETED_AT);
+        format!("CREATE UNIQUE INDEX {name} ON {table} ({columns}) WHERE {deleted_at} IS NULL")
+    } else {
+        let name = quoted(&format!("{prefix}{name}{INDEX_SUFFIX}"));
+        format!("CREATE INDEX {name} ON {table} ({columns})")
+    }
+}
+
+fn index_prefix(table: &str) -> String {
+    format!("{table}__")
 }
