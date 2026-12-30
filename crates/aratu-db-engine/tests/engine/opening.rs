@@ -25,6 +25,29 @@ fn the_rows_are_still_there_after_a_restart() {
 }
 
 #[test]
+fn a_file_that_is_already_open_gives_the_same_database() {
+    let mut app = app();
+    let [list, editor] = [(); 2].map(|()| Database::open("shared.db", NOTES));
+    let titles: Live<String> = list.live("SELECT title FROM notes", ());
+    wait(&mut app, editor.execute(INSERT, ("Bread",))).expect("a new note");
+    assert_eq!(titles.get(), ["Bread"]);
+    let other = Database::open("other.db", NOTES);
+    let count = other.query::<i64>("SELECT count(*) FROM notes", ());
+    assert_eq!(wait(&mut app, count), Ok(vec![0]));
+}
+
+#[test]
+fn an_open_database_runs_the_migrations_that_it_lacks() {
+    let mut app = app();
+    let first = Database::open("notes.db", &NOTES[..1]);
+    let tags: Live<String> = first.live("SELECT name FROM tags", ());
+    assert!(tags.error().is_some());
+    let _second = Database::open("notes.db", NOTES);
+    app.settle();
+    assert_eq!((tags.error(), tags.is_empty()), (None, true));
+}
+
+#[test]
 fn only_the_new_migrations_run() {
     let mut app = app();
     let first = Database::open("notes.db", &NOTES[..1]);

@@ -4,11 +4,11 @@ mod database;
 mod error;
 mod first_answer;
 mod live;
+mod migrations;
+mod open_files;
 mod pending;
 mod row;
 mod runtime;
-#[cfg(feature = "hosted")]
-mod shared;
 mod store;
 mod value;
 mod worker;

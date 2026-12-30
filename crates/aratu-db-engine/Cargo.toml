@@ -8,10 +8,6 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
-[features]
-# Has the screens that another app shows share the databases that more than one of them opens.
-hosted = ["aratu/hosted"]
-
 [dependencies]
 aratu = { workspace = true, features = ["system"] }
 serde.workspace = true

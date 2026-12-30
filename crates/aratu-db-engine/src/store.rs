@@ -13,8 +13,7 @@ use rusqlite::types::ValueRef;
 use rusqlite::{Connection, Row, params_from_iter};
 use serde::de::DeserializeOwned;
 
-use crate::row;
-use crate::{Error, Params};
+use crate::{Error, Params, migrations, row};
 
 const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_STATEMENTS: usize = 256;
@@ -63,9 +62,7 @@ impl Store {
         connection.set_prepared_statement_cache_capacity(MAX_STATEMENTS);
         connection.pragma_update_and_check(None, "journal_mode", "WAL", |_| Ok(()))?;
         connection.pragma_update(None, "synchronous", "NORMAL")?;
-        connection.pragma_update(None, "foreign_keys", false)?;
-        migrate(&mut connection, migrations)?;
-        connection.pragma_update(None, "foreign_keys", true)?;
+        migrations::run(&mut connection, migrations)?;
 
         let preparing = Arc::new(Mutex::new(Tables::default()));
         let tables = Arc::clone(&preparing);
@@ -79,6 +76,14 @@ impl Store {
             statements: HashMap::new(),
             changed: BTreeSet::new(),
         })
+    }
+
+    pub(crate) fn migrate(&mut self, migrations: &[&str]) -> Result<(), Error> {
+        if migrations::run(&mut self.connection, migrations)? {
+            self.statements.clear();
+            self.changed.insert(SCHEMA_TABLE.to_owned());
+        }
+        Ok(())
     }
 
     fn tables_of(&mut self, sql: &str) -> Result<Rc<Tables>, Error> {
@@ -171,26 +176,6 @@ impl Store {
     pub(crate) fn take_changed(&mut self) -> BTreeSet<String> {
         std::mem::take(&mut self.changed)
     }
-}
-
-// Foreign keys are off meanwhile, as SQLite recommends: a table that is created again would delete the rows that refer to
-// it. They are on by default in the bundled SQLite, and off in that of Apple.
-fn migrate(connection: &mut Connection, migrations: &[&str]) -> Result<(), Error> {
-    let done: i64 = connection.query_row("PRAGMA user_version", (), |row| row.get(0))?;
-    let done = usize::try_from(done).unwrap_or(0);
-    if done > migrations.len() {
-        return Err(Error::Open(format!(
-            "it has {done} migrations, and this version of the app only {}",
-            migrations.len()
-        )));
-    }
-    for (index, script) in migrations.iter().enumerate().skip(done) {
-        let transaction = connection.transaction()?;
-        transaction.execute_batch(script)?;
-        transaction.pragma_update(None, "user_version", index as i64 + 1)?;
-        transaction.commit()?;
-    }
-    Ok(())
 }
 
 /// Statements that all happen, or none of them.

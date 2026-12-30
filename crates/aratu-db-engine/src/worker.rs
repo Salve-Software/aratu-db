@@ -3,7 +3,8 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::Arc;
-use std::sync::mpsc::Receiver;
+use std::sync::mpsc::{Receiver, Sender as JobSender, channel};
+use std::thread;
 use std::time::{Duration, Instant};
 
 use aratu::{Sender, WorkGuard};
@@ -16,6 +17,25 @@ const LONGEST_BURST: Duration = Duration::from_millis(8);
 pub(crate) struct Job {
     pub(crate) run: Box<dyn FnOnce(&mut Worker) + Send>,
     pub(crate) is_alone: bool,
+}
+
+// The thread of the database ends when this is dropped, after the remaining jobs.
+#[derive(Debug)]
+pub(crate) struct Jobs(JobSender<Job>);
+
+impl Jobs {
+    pub(crate) fn send(&self, job: Job) {
+        let _ = self.0.send(job);
+    }
+}
+
+pub(crate) fn start(path: &Path, migrations: &'static [&'static str]) -> Jobs {
+    let (sender, received) = channel();
+    let thread = thread::Builder::new().name("aratu-database".into());
+    let path = path.to_owned();
+    let work = move || Worker::open(&path, migrations).run(&received);
+    thread.spawn(work).expect("a thread for the database");
+    Jobs(sender)
 }
 
 pub(crate) type HashOfRowsSent = Option<u64>;
@@ -62,17 +82,10 @@ pub(crate) struct Worker {
 }
 
 impl Worker {
-    pub(crate) fn open(path: &Path, migrations: &[&str]) -> Self {
+    fn open(path: &Path, migrations: &[&str]) -> Self {
         let store = Store::open(path, migrations);
-        let store = store.map_err(|error| match error {
-            Error::Open(_) => error,
-            other => Error::Open(other.to_string()),
-        });
-        if let Err(error) = &store {
-            eprintln!("{error}");
-        }
         Self {
-            store,
+            store: store.map_err(cannot_open),
             live: Vec::new(),
             listeners: Vec::new(),
             answers: Vec::new(),
@@ -80,7 +93,15 @@ impl Worker {
         }
     }
 
-    pub(crate) fn run(mut self, jobs: &Receiver<Job>) {
+    pub(crate) fn migrate(&mut self, migrations: &[&str]) {
+        if let Ok(store) = &mut self.store
+            && let Err(error) = store.migrate(migrations)
+        {
+            self.store = Err(cannot_open(error));
+        }
+    }
+
+    fn run(mut self, jobs: &Receiver<Job>) {
         while let Ok(Job { run, mut is_alone }) = jobs.recv() {
             run(&mut self);
             let start = Instant::now();
@@ -150,4 +171,13 @@ impl Worker {
     pub(crate) fn remove_live(&mut self, id: u64) {
         self.live.retain(|query| query.id != id);
     }
+}
+
+fn cannot_open(error: Error) -> Error {
+    let error = match error {
+        Error::Open(_) => error,
+        other => Error::Open(other.to_string()),
+    };
+    eprintln!("{error}");
+    error
 }

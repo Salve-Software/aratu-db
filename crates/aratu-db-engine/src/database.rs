@@ -1,41 +1,35 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::mpsc::{Sender, channel};
-use std::thread;
 
 use aratu::system::data_directory;
 use aratu::{Ignorable, listen, reply, work_guard};
 use serde::de::DeserializeOwned;
 
 use crate::live::LiveParams;
+use crate::open_files::{self, File};
 use crate::store::{Changes, Store, Transaction};
-use crate::worker::{Job, Worker};
+use crate::worker::{self, Job, Jobs, Worker};
 use crate::{Error, Live, Params, Pending, live, runtime};
 
-/// A SQLite database. The clones are of the same one, and it closes with the last of them.
+/// A SQLite database. Its clones share one connection, which closes with the last of them.
 #[derive(Clone, Debug)]
 pub struct Database {
-    jobs: Sender<Job>,
+    jobs: Arc<Jobs>,
 }
 
 impl Database {
-    /// Opens the database with this file name in the data directory of the app, or creates it. Each
-    /// migration runs once, in order: a new version of the app adds more at the end.
+    /// Opens or creates the file with this name in the data directory of the app. Each migration runs once, in order: a new
+    /// version of the app adds its own at the end. A file that is already open gives the same database.
     pub fn open(name: &str, migrations: &'static [&'static str]) -> Self {
         let path = data_directory().join(name);
-        #[cfg(feature = "hosted")]
-        return crate::shared::open(path, |path| Self::start(path, migrations));
-        #[cfg(not(feature = "hosted"))]
-        Self::start(path, migrations)
-    }
-
-    fn start(path: PathBuf, migrations: &'static [&'static str]) -> Self {
-        let (jobs, received) = channel();
-        let thread = thread::Builder::new().name("aratu-database".into());
-        let work = move || Worker::open(&path, migrations).run(&received);
-        thread.spawn(work).expect("a thread for the database");
-        Self { jobs }
+        match open_files::open(path, |path| worker::start(path, migrations)) {
+            File::New(jobs) => Self { jobs },
+            File::AlreadyOpen(jobs) => {
+                let database = Self { jobs };
+                database.send(move |worker| worker.migrate(migrations));
+                database
+            }
+        }
     }
 
     /// Runs a statement that returns no rows. It runs even if the result is not awaited.
@@ -124,7 +118,7 @@ impl Database {
             job(worker);
             worker.keep(guard);
         };
-        let _ = self.jobs.send(Job {
+        self.jobs.send(Job {
             run: Box::new(run),
             is_alone: runtime::is_recorded(),
         });
