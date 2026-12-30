@@ -2,6 +2,7 @@
 
 mod database;
 mod error;
+mod follow;
 mod jobs;
 mod live;
 mod migrations;

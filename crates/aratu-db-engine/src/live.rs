@@ -1,21 +1,17 @@
 //! Queries that run again when their tables change.
 
 use std::fmt;
+use std::marker::PhantomData;
 use std::mem;
 use std::ops::Deref;
-use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
 
-use aratu::{
-    FirstAnswer, Fixed, FromSignal, IntoItems, Items, Reactive, Signal, batch, effect, listen,
-    on_cleanup, signal,
-};
+use aratu::{Fixed, FromSignal, IntoItems, Items, Reactive, Signal, batch, effect, signal};
 use serde::de::DeserializeOwned;
 
+use crate::follow::{Query, follow};
 use crate::row::Columns;
 use crate::store::{RowsHasher, Store};
-use crate::worker::{HashOfRowsSent, LiveQuery};
 use crate::{Database, Error, Params};
 
 /// Fixed parameters, or a closure that reads signals.
@@ -133,29 +129,27 @@ impl<T: Clone + 'static> IntoItems<T, FromSignal> for Live<T> {
     }
 }
 
-struct Query<T> {
+struct Rows<T> {
     sql: Arc<str>,
     params: Params,
     columns: Columns,
-    deliver: Box<dyn Fn(Answer<T>) + Send>,
+    hash_of_sent: Option<u64>,
+    row: PhantomData<fn() -> T>,
 }
 
-impl<T: DeserializeOwned> Query<T> {
-    fn run(&mut self, store: Result<&mut Store, Error>, sent: &mut HashOfRowsSent) {
+impl<T: DeserializeOwned + Send + 'static> Query for Rows<T> {
+    type Answer = Vec<T>;
+
+    fn sql(&self) -> &str {
+        &self.sql
+    }
+
+    fn read(&mut self, store: &mut Store, _has_changed: bool) -> Result<Option<Vec<T>>, Error> {
+        let before = self.hash_of_sent.take();
         let mut hasher = RowsHasher::default();
-        let answer = store.and_then(|store| {
-            let read = || store.query(&self.sql, &self.params, self.columns, |row| hasher.add(row));
-            catch_unwind(AssertUnwindSafe(read)).unwrap_or(Err(Error::Panicked))
-        });
-        if let Err(error) = &answer {
-            eprintln!("the live query `{}` failed: {error}", self.sql);
-        }
-        let hash = answer.is_ok().then(|| hasher.finish());
-        let is_the_same = hash.is_some() && hash == *sent;
-        *sent = hash;
-        if !is_the_same {
-            (self.deliver)(answer);
-        }
+        let rows = store.query(&self.sql, &self.params, self.columns, |row| hasher.add(row))?;
+        self.hash_of_sent = Some(hasher.finish());
+        Ok((self.hash_of_sent != before).then_some(rows))
     }
 }
 
@@ -164,36 +158,24 @@ pub(crate) fn live<T: DeserializeOwned + Send + 'static>(
     columns: Columns,
     statement: impl Fn() -> (Arc<str>, Params) + 'static,
 ) -> Live<T> {
-    static LAST_ID: AtomicU64 = AtomicU64::new(0);
-    let id = LAST_ID.fetch_add(1, Ordering::Relaxed);
     let live = Live::new();
-    let first = FirstAnswer::new();
+    let rows = Rows {
+        sql: "".into(),
+        params: Params::default(),
+        columns,
+        hash_of_sent: None,
+        row: PhantomData,
+    };
     let taker = database.clone();
-    let later = listen(move |answer| taker.drop_rows(live.take(answer)));
-
-    let (watcher, awaited, last) = (database.clone(), Arc::clone(&first), later.clone());
-    effect(move || {
-        let (awaited, later) = (Arc::clone(&awaited), later.clone());
-        let deliver = move |answer| {
-            if let Err(answer) = awaited.offer(answer) {
-                later.send(answer);
-            }
-        };
-        let (sql, params) = statement();
-        let mut query = Query {
-            sql: Arc::clone(&sql),
-            params,
-            columns,
-            deliver: Box::new(deliver),
-        };
-        let query = LiveQuery::new(id, sql, move |store, sent| query.run(store, sent));
-        watcher.send(move |worker| worker.set_live(query));
+    let take = move |answer| taker.drop_rows(live.take(answer));
+    follow(database, rows, take, |follow| {
+        effect(move || {
+            let (sql, params) = statement();
+            follow.update(move |rows| {
+                rows.sql = sql;
+                rows.params = params;
+            });
+        });
     });
-    let watcher = database.clone();
-    on_cleanup(move || watcher.send(move |worker| worker.remove_live(id)));
-
-    if let Some(answer) = first.wait(|answer| last.send(answer)) {
-        live.take(answer);
-    }
     live
 }

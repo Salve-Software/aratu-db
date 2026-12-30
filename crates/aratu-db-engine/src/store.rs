@@ -20,7 +20,7 @@ use crate::{Error, Params, migrations};
 
 const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_STATEMENTS: usize = 256;
-const SCHEMA_TABLE: &str = "sqlite_master";
+pub(crate) const SCHEMA_TABLE: &str = "sqlite_master";
 // The last of two copies of SQLite in one process would delete the `-wal` that the other one still writes to.
 const JOURNAL: &str = if CAN_RELOAD { "DELETE" } else { "WAL" };
 
@@ -49,11 +49,32 @@ impl Tables {
     }
 }
 
+#[derive(Default)]
+pub(crate) struct TablesRead(Vec<Rc<Tables>>);
+
+impl TablesRead {
+    fn add(&mut self, tables: &Rc<Tables>) {
+        if !self.0.iter().any(|known| Rc::ptr_eq(known, tables)) {
+            self.0.push(Rc::clone(tables));
+        }
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    pub(crate) fn have_any_of(&self, changed: &BTreeSet<String>) -> bool {
+        let mut read = self.0.iter().map(|tables| &tables.read);
+        !changed.is_empty() && read.any(|read| !read.is_disjoint(changed))
+    }
+}
+
 pub(crate) struct Store {
     connection: Connection,
     preparing: Arc<Mutex<Tables>>,
     statements: HashMap<String, Rc<Tables>, FixedState>,
     changed: BTreeSet<String>,
+    noted: Option<TablesRead>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -80,6 +101,7 @@ impl Store {
             preparing,
             statements: HashMap::default(),
             changed: BTreeSet::new(),
+            noted: None,
         })
     }
 
@@ -118,8 +140,10 @@ impl Store {
         Ok(tables)
     }
 
-    pub(crate) fn tables_read_by(&mut self, sql: &str) -> Result<BTreeSet<String>, Error> {
-        Ok(self.tables_of(sql)?.read.clone())
+    pub(crate) fn note_tables_read(&mut self, by: impl FnOnce(&mut Self)) -> TablesRead {
+        self.noted = Some(TablesRead::default());
+        by(self);
+        self.noted.take().unwrap_or_default()
     }
 
     fn track<R>(
@@ -128,6 +152,9 @@ impl Store {
         run: impl FnOnce(&mut Connection) -> Result<R, Error>,
     ) -> Result<(R, bool), Error> {
         let tables = self.tables_of(sql)?;
+        if let Some(noted) = &mut self.noted {
+            noted.add(&tables);
+        }
         let before = self.connection.total_changes();
         let result = run(&mut self.connection)?;
         let has_changed = self.connection.total_changes() != before;
