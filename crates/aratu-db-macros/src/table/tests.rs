@@ -1,0 +1,67 @@
+use super::expand;
+
+const KEY: &str = "#[column(primary_key)] id: i64";
+
+fn error_of(source: &str) -> String {
+    let input = syn::parse_str(source).expect("a struct or an enum");
+    expand(&input).expect_err(source).to_string()
+}
+
+fn assert_refused(cases: &[(&str, &str)]) {
+    for (source, expected) in cases {
+        let error = error_of(&source.replace("KEY", KEY));
+        assert!(error.contains(expected), "`{source}` gives `{error}`");
+    }
+}
+
+#[test]
+fn a_table_has_to_be_a_plain_struct() {
+    assert_refused(&[
+        (r#"#[table(name = "a")] struct A(i64);"#, "named fields"),
+        (r#"#[table(name = "a")] struct A {}"#, "named fields"),
+        (r#"#[table(name = "a")] enum A { B }"#, "named fields"),
+        (
+            r#"#[table(name = "a")] struct A<T> { KEY, b: T }"#,
+            "cannot have generic parameters",
+        ),
+    ]);
+}
+
+#[test]
+fn a_table_needs_a_valid_name() {
+    let letters = "can only have letters";
+    assert_refused(&[
+        ("struct A { KEY }", "a table needs a name"),
+        (r#"#[table(name = "")] struct A { KEY }"#, letters),
+        (r#"#[table(name = "a b")] struct A { KEY }"#, letters),
+        (r#"#[table(name = "1a")] struct A { KEY }"#, letters),
+    ]);
+}
+
+#[test]
+fn a_table_has_exactly_one_primary_key() {
+    assert_refused(&[
+        (
+            r#"#[table(name = "a")] struct A { id: i64 }"#,
+            "a table needs a primary key",
+        ),
+        (
+            r#"#[table(name = "a")] struct A { KEY, #[column(primary_key)] b: i64 }"#,
+            "can only have one `primary_key`",
+        ),
+    ]);
+}
+
+#[test]
+fn an_unknown_attribute_lists_the_valid_ones() {
+    assert_refused(&[
+        (
+            r#"#[table(nome = "a")] struct A { KEY }"#,
+            "expected `name`",
+        ),
+        (
+            r#"#[table(name = "a")] struct A { KEY, #[column(key)] b: i64 }"#,
+            "expected `primary_key`",
+        ),
+    ]);
+}
