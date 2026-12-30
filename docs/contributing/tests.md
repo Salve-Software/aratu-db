@@ -25,8 +25,8 @@ one, and `app.run(async |db| …)` awaits what is asked of it. Each app has a fo
 
 ## Sessions
 
-`tests/engine/taped.rs` uses an app in real time and replays the recorded session. Both have to show the same, with every number of
-`SEED`. What an app gets from the database by a new way belongs in that test.
+`tests/engine/taped.rs` uses an app in real time and replays the recorded session. Both have to show the same, with every number
+of `SEED`. What an app gets from the database by a new way belongs in that test.
 
 ## How to write one
 
