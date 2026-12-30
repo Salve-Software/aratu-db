@@ -1,5 +1,6 @@
 //! Builds the queries on a table. `on_database` and `in_transaction` run them.
 
+pub(crate) mod after;
 pub(crate) mod answer;
 mod in_transaction;
 mod on_database;
@@ -51,7 +52,7 @@ impl<T: Table, R, Executor> Select<T, R, Executor> {
         self
     }
 
-    /// Skips the first rows, which SQLite reads all the same.
+    /// Skips the first rows. SQLite reads them all the same, so for pages use `after`.
     pub fn offset<Marker>(mut self, offset: impl IntoOperand<u32, Marker>) -> Self {
         self.query.offset = Some(offset.into_operand().into_count());
         self

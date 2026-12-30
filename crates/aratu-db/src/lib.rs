@@ -39,6 +39,7 @@ pub use operand::list::IntoList;
 pub use operand::{IntoOperand, Operand};
 pub use order::Order;
 pub use select::Select;
+pub use select::after::After;
 pub use select::answer::Answer;
 pub use table::{Row, Table};
 pub use transaction::Transaction;

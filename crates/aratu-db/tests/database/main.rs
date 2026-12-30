@@ -7,6 +7,7 @@ mod conditions;
 mod inserts;
 mod live;
 mod opening;
+mod pages;
 mod reads;
 mod tables;
 mod transactions;
