@@ -58,7 +58,9 @@ including its open pull requests #147 and #68. Features marked **planned** do no
 | no render when the rows did not change (#147) | the same                                                                 |
 | an unchanged row keeps its identity (#147)   | the key of the row in `list_of`                                           |
 | another order or filter in the same list     | **planned**                                                               |
-| `useInfiniteQuery`, by keyset (#147)         | `.after(last_row)` reads one page; the infinite list is **planned**       |
+| `useInfiniteQuery`, by keyset (#147)         | `.pages(30)`, and `infinite_list` to show them ([ADR-0006](adrs/adr-0006-a-list-without-an-end.md)) |
+| `fetchNextPage`, `hasNextPage`               | `fetch_next_page()`, `has_next_page()`, `is_fetching_next_page()`         |
+| one page, read once                          | `.limit(30).after(last_row).all()`                                        |
 | `liveQueryThrottleMs` (#147)                 | writes of up to 8 ms are joined; choosing the interval is **planned**     |
 | `subscribeToChanges`                         | `db.on_change(\|tables\| …)`                                              |
 

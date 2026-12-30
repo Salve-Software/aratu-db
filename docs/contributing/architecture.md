@@ -11,7 +11,7 @@ app → aratu-db → aratu-db-engine → aratu, SQLite
 
 | Crate             | Contents                                                        | Depends on           |
 | ----------------- | --------------------------------------------------------------- | -------------------- |
-| `aratu-db-engine` | SQLite on its own thread, live queries, SQL by hand             | aratu, rusqlite      |
+| `aratu-db-engine` | SQLite on its own thread, live queries, pages, SQL by hand      | aratu, rusqlite      |
 | `aratu-db-core`   | the declaration of tables, migrations, and queries as SQL       | nothing              |
 | `aratu-db-macros` | `#[derive(Table)]`, `#[derive(Row)]` and `#[derive(ColumnEnum)]` | syn, quote           |
 | `aratu-db`        | the typed API, which is all that an app depends on              | all of these         |
@@ -31,6 +31,7 @@ app → aratu-db → aratu-db-engine → aratu, SQLite
 - Nothing waits for SQLite on the UI thread, except for the first rows of a live query, and then for a frame at most (ADR-0001).
 - Each file has one thread, which runs the jobs in the order in which they were requested (ADR-0001).
 - Rows are read into the structs of the app on the thread of the database. The UI thread only gets them.
+- What a list has loaded stays: a write neither takes it back to its first page, nor takes away what the user looks at (ADR-0006).
 
 **Data**
 
