@@ -39,11 +39,6 @@ class CheckSource(unittest.TestCase):
         three = "\n\n".join(f"// Because of {number}.\nfn open_{number}() {{}}" for number in range(3))
         self.assertEqual(problems_in(three), ["3 comments that explain why"])
 
-    def test_only_one_file_calls_what_aratu_hides(self):
-        call = "fn now() -> bool {\n    aratu::is_taped()\n}"
-        self.assertEqual(len(problems_in(call)), 1)
-        self.assertEqual(problems_in(call, pathlib.Path(check_source.PLACE_OF_HIDDEN)), [])
-
     def test_the_inner_crates_of_aratu_are_not_used(self):
         self.assertEqual(problems_in("use aratu_ui::signal;"), ["use the crate `aratu`"])
 

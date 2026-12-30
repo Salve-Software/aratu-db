@@ -22,7 +22,6 @@ app → aratu-db → aratu-db-engine → aratu, SQLite
 - What needs a connection to SQLite → `aratu-db-engine`
 - What decides which SQL to run → `aratu-db-core`. It needs neither an app nor a database, so its tests are quick
 - A mistake that can be found while the app compiles → `aratu-db-macros`, or a type in `aratu-db`
-- A function that Aratu hides from its documentation → `runtime.rs` of the engine, and nowhere else
 - A measurement → `bench/`, and its numbers in `docs/benchmarks/`
 
 ## Invariants
