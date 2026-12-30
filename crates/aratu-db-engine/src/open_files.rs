@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 
-use crate::worker::Jobs;
+use crate::jobs::Jobs;
 
 static OPEN: Mutex<BTreeMap<PathBuf, Weak<Jobs>>> = Mutex::new(BTreeMap::new());
 

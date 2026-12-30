@@ -1,44 +1,20 @@
 //! The thread of a database: the statements in their order, and the live queries that follow them.
 
 use std::collections::BTreeSet;
+use std::mem;
 use std::path::Path;
 use std::sync::Arc;
-use std::sync::mpsc::{Receiver, Sender as JobSender, channel};
-use std::thread;
+use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
 use aratu::{Sender, WorkGuard};
 
 use crate::Error;
+use crate::jobs::{Job, Migrations};
 use crate::store::Store;
 
 const LONGEST_BURST: Duration = Duration::from_millis(8);
 
-pub(crate) struct Job {
-    pub(crate) run: Box<dyn FnOnce(&mut Worker) + Send>,
-    pub(crate) is_alone: bool,
-}
-
-// The thread of the database ends when this is dropped, after the remaining jobs.
-#[derive(Debug)]
-pub(crate) struct Jobs(JobSender<Job>);
-
-impl Jobs {
-    pub(crate) fn send(&self, job: Job) {
-        let _ = self.0.send(job);
-    }
-}
-
-pub(crate) fn start(path: &Path, migrations: Migrations) -> Jobs {
-    let (sender, received) = channel();
-    let thread = thread::Builder::new().name("aratu-database".into());
-    let path = path.to_owned();
-    let work = move || Worker::open(&path, migrations).run(&received);
-    thread.spawn(work).expect("a thread for the database");
-    Jobs(sender)
-}
-
-pub(crate) type Migrations = Option<&'static [&'static str]>;
 pub(crate) type HashOfRowsSent = Option<u64>;
 type Run = Box<dyn FnMut(Result<&mut Store, Error>, &mut HashOfRowsSent) + Send>;
 
@@ -80,10 +56,11 @@ pub(crate) struct Worker {
     listeners: Vec<Sender<Vec<String>>>,
     answers: Vec<Box<dyn FnOnce()>>,
     guards: Vec<WorkGuard>,
+    pub(crate) stays_open: bool,
 }
 
 impl Worker {
-    fn open(path: &Path, migrations: Migrations) -> Self {
+    pub(crate) fn open(path: &Path, migrations: Migrations) -> Self {
         let store = Store::open(path).and_then(|mut store| {
             if let Some(migrations) = migrations {
                 store.migrate(migrations)?;
@@ -97,6 +74,7 @@ impl Worker {
             listeners: Vec::new(),
             answers: Vec::new(),
             guards: Vec::new(),
+            stays_open: false,
         }
     }
 
@@ -109,20 +87,28 @@ impl Worker {
         }
     }
 
-    fn run(mut self, jobs: &Receiver<Job>) {
-        while let Ok(Job { run, mut is_alone }) = jobs.recv() {
-            run(&mut self);
-            let start = Instant::now();
-            while !is_alone
-                && start.elapsed() < LONGEST_BURST
-                && let Ok(next) = jobs.try_recv()
-            {
-                (next.run)(&mut self);
-                is_alone = next.is_alone;
-            }
-            self.refresh();
-            self.answers.drain(..).for_each(|answer| answer());
-            self.guards.clear();
+    pub(crate) fn run_burst(&mut self, first: Job, jobs: &Receiver<Job>) {
+        let Job { run, mut is_alone } = first;
+        run(self);
+        let start = Instant::now();
+        while !is_alone
+            && start.elapsed() < LONGEST_BURST
+            && let Ok(next) = jobs.try_recv()
+        {
+            (next.run)(self);
+            is_alone = next.is_alone;
+        }
+        self.refresh();
+    }
+
+    pub(crate) fn answer(&mut self) {
+        self.answers.drain(..).for_each(|answer| answer());
+        self.guards.clear();
+    }
+
+    pub(crate) fn close(self) {
+        if self.stays_open {
+            mem::forget(self.store);
         }
     }
 

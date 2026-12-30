@@ -8,6 +8,10 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[features]
+# Builds SQLite into the app on Apple platforms too, as on all others.
+bundled = ["rusqlite/bundled"]
+
 [dependencies]
 aratu = { workspace = true, features = ["system"] }
 serde.workspace = true
@@ -20,6 +24,9 @@ rusqlite = { workspace = true, features = ["cache", "hooks"] }
 # Only the systems of Apple come with a library that apps can link.
 [target.'cfg(not(target_vendor = "apple"))'.dependencies]
 rusqlite = { workspace = true, features = ["bundled", "cache", "hooks"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+rustix = { version = "1", default-features = false, features = ["fs", "std"] }
 
 [lints]
 workspace = true

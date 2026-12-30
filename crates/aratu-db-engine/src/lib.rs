@@ -3,6 +3,7 @@
 mod database;
 mod error;
 mod first_answer;
+mod jobs;
 mod live;
 mod migrations;
 mod open_files;
@@ -10,6 +11,7 @@ mod pending;
 mod row;
 mod runtime;
 mod store;
+mod turns;
 mod value;
 mod worker;
 

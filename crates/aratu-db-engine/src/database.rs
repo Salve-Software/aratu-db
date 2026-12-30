@@ -5,10 +5,11 @@ use aratu::system::data_directory;
 use aratu::{Ignorable, listen, reply, work_guard};
 use serde::de::DeserializeOwned;
 
+use crate::jobs::{Job, Jobs, Migrations};
 use crate::live::LiveParams;
 use crate::open_files::{self, File};
 use crate::store::{Changes, Store, Transaction};
-use crate::worker::{self, Job, Jobs, Migrations, Worker};
+use crate::worker::Worker;
 use crate::{Error, Live, Params, Pending, live, runtime};
 
 /// A SQLite database. Its clones share one connection, which closes with the last of them.
@@ -32,7 +33,7 @@ impl Database {
 
     fn open_with(name: &str, migrations: Migrations) -> Self {
         let path = data_directory().join(name);
-        match open_files::open(path, |path| worker::start(path, migrations)) {
+        match open_files::open(path, |path| Jobs::start(path, migrations)) {
             File::New(jobs) => Self { jobs },
             File::AlreadyOpen(jobs) => {
                 let database = Self { jobs };
