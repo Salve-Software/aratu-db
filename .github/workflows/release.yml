@@ -1,0 +1,71 @@
+name: Release
+
+# A push into `release/v0.2.0` makes a beta of that version, and one into `main` the version:
+# docs/contributing/releases.md.
+on:
+  push:
+    branches: [main, "release/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    outputs:
+      next: ${{ steps.next.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: next
+        shell: bash
+        env:
+          BETA: ${{ github.ref_name != 'main' && '--beta' || '' }}
+        run: |
+          [ -z "$BETA" ] || python3 -B scripts/release.py branch "$GITHUB_REF_NAME"
+          version="$(python3 -B scripts/release.py next $BETA 2> >(tee -a "$GITHUB_STEP_SUMMARY" >&2))"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  check:
+    name: Check
+    needs: version
+    if: needs.version.outputs.next
+    uses: ./.github/workflows/check.yml
+
+  publish:
+    name: Publish
+    needs: [version, check]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.next }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      # The number is only in the commit of the tag, which is in no branch. It is there already if this runs again.
+      - name: Tag
+        run: |
+          if ! git rev-parse --quiet --verify "refs/tags/v$VERSION"; then
+            python3 -B scripts/release.py set "$VERSION"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit --all --message "release: $VERSION"
+            git tag --annotate "v$VERSION" --message "aratu-db $VERSION"
+            git push origin "v$VERSION"
+          fi
+      - name: Page of the version
+        env:
+          KIND: ${{ github.ref_name == 'main' && '--latest' || '--prerelease' }}
+        run: |
+          python3 -B scripts/release.py notes "$VERSION" > notes.md
+          gh release create "v$VERSION" --verify-tag "$KIND" --title "aratu-db $VERSION" --notes-file notes.md
