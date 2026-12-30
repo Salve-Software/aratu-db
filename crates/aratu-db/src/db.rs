@@ -18,6 +18,12 @@ use crate::{Row, Select, Table, open};
 /// # struct Task { #[column(primary_key)] id: i64, title: String, is_done: bool }
 /// # fn example() {
 /// let db = Db::open("tasks.db", tables![Task]);
+/// let open_tasks = db
+///     .select::<Task>()
+///     .filter(Task::is_done.eq(false).and(Task::title.contains("milk")))
+///     .order_by(Task::title.asc())
+///     .limit(100)
+///     .live();
 /// db.insert(Task { id: 1, title: "Milk".into(), is_done: false });
 /// # }
 /// ```

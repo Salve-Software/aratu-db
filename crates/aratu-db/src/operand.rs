@@ -27,6 +27,10 @@ impl Operand {
             value => Count::Param(Self(value)),
         }
     }
+
+    pub(crate) fn get(&self) -> Value {
+        self.0.clone()
+    }
 }
 
 pub(crate) fn with_current_values(statement: Statement<Operand>) -> Statement<Value> {

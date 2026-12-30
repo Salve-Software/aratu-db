@@ -15,7 +15,7 @@ use crate::{Columns, Condition, IntoOperand, Operand, Order, Table};
 const COUNT: &str = "count(*)";
 
 /// A query on the table `T` that reads each row into an `R`. Deleted rows are never found.
-#[must_use = "a query does not run until `all`, `first` or `count`"]
+#[must_use = "a query does not run until `live`, `all`, `first` or `count`"]
 pub struct Select<T, R, Executor> {
     executor: Executor,
     query: Query<Operand>,

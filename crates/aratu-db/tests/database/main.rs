@@ -3,6 +3,7 @@
 mod app;
 mod conditions;
 mod inserts;
+mod live;
 mod opening;
 mod reads;
 mod tables;

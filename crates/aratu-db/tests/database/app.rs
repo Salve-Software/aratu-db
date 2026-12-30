@@ -38,6 +38,10 @@ impl App {
         self.opened.borrow().expect("a database")
     }
 
+    pub(crate) fn settle(&mut self) {
+        self.headless.settle();
+    }
+
     pub(crate) fn run<A: 'static>(&mut self, work: impl AsyncFnOnce(Db) -> A + 'static) -> A {
         let (db, answer) = (self.db(), Rc::new(RefCell::new(None)));
         let place = Rc::clone(&answer);
