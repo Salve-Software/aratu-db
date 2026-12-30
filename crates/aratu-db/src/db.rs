@@ -6,7 +6,7 @@ use aratu_db_core::Schema;
 use aratu_db_engine::{Changes, Database, Error, Live, LiveParams, Params, Pending};
 use serde::de::DeserializeOwned;
 
-use crate::open;
+use crate::{Table, open};
 
 /// The database of an app. It is `Copy`, like a signal, so any closure can use it. Open it once, above the `stack`.
 ///
@@ -18,6 +18,7 @@ use crate::open;
 /// # struct Task { #[column(primary_key)] id: i64, title: String, is_done: bool }
 /// # fn example() {
 /// let db = Db::open("tasks.db", tables![Task]);
+/// db.insert(Task { id: 1, title: "Milk".into(), is_done: false });
 /// # }
 /// ```
 #[derive(Clone, Copy)]
@@ -70,6 +71,11 @@ impl Db {
             Opening::Failed(error) => Some(error.clone()),
             Opening::Underway | Opening::Done => None,
         })
+    }
+
+    /// Inserts a row, even if the result is not awaited. It fails if the primary key already exists.
+    pub fn insert<T: Table>(self, row: T) -> Pending<Changes> {
+        self.database().execute(T::INSERT, row.into_values())
     }
 
     /// Runs SQL that returns no rows, even if the result is not awaited.
