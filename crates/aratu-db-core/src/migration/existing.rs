@@ -35,3 +35,10 @@ impl Existing {
 pub(super) struct ExistingTable<'a> {
     pub(super) columns: Vec<&'a ExistingColumn>,
 }
+
+impl<'a> ExistingTable<'a> {
+    pub(super) fn column(&self, name: &str) -> Option<&'a ExistingColumn> {
+        let mut columns = self.columns.iter().copied();
+        columns.find(|column| column.name.eq_ignore_ascii_case(name))
+    }
+}

@@ -22,6 +22,12 @@ pub(crate) const NOTE: ColumnSchema = ColumnSchema {
     zero: None,
     ..ID
 };
+pub(crate) const SIZE: ColumnSchema = ColumnSchema {
+    name: "size",
+    kind: ColumnKind::Integer,
+    zero: Some("0"),
+    ..ID
+};
 pub(crate) const ITEMS: TableSchema = TableSchema {
     name: "items",
     primary_key: "id",

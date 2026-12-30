@@ -19,6 +19,11 @@ pub(crate) fn create_table(table: &TableSchema) -> String {
     format!("CREATE TABLE {name} ({})", definitions.join(", "))
 }
 
+pub(crate) fn add_column(table: &TableSchema, definition: &str) -> String {
+    let name = quoted(table.name);
+    format!("ALTER TABLE {name} ADD COLUMN {definition}")
+}
+
 pub(crate) fn column_definition(table: &TableSchema, column: &ColumnSchema) -> String {
     let mut sql = format!("{} {}", quoted(column.name), column.kind.sql_type());
     if column.name == table.primary_key {
