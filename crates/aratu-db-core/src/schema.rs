@@ -1,5 +1,7 @@
 //! The tables that an app declares. They are constants, so mistakes in them fail at compile time.
 
+use crate::fingerprint::Fingerprint;
+
 /// The type of a column.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ColumnKind {
@@ -64,20 +66,26 @@ pub struct TableSchema {
     pub can_recreate: bool,
 }
 
-/// All tables of an app.
+/// All tables of an app, with a hash that changes when any of them does.
 #[derive(Clone, Copy, Debug)]
 pub struct Schema {
     pub tables: &'static [&'static TableSchema],
+    pub fingerprint: u64,
 }
 
 impl Schema {
     pub const fn new(tables: &'static [&'static TableSchema]) -> Self {
+        let mut fingerprint = Fingerprint::new();
         let mut index = 0;
         while index < tables.len() {
             assert_unique_name(tables, index);
+            fingerprint = fingerprint.table(tables[index]);
             index += 1;
         }
-        Self { tables }
+        Self {
+            tables,
+            fingerprint: fingerprint.finish(),
+        }
     }
 }
 
