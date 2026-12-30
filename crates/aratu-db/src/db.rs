@@ -154,6 +154,16 @@ impl Db {
         self.database().on_change(handler);
     }
 
+    /// Calls `handler` when rows of the table `T` were written, once for a burst of writes, until its scope ends. The live
+    /// queries have the new rows by then.
+    pub fn on_change_of<T: Table>(self, mut handler: impl FnMut() + 'static) {
+        self.on_change(move |tables| {
+            if tables.iter().any(|table| table == T::NAME) {
+                handler();
+            }
+        });
+    }
+
     /// Returns the database below this one, for code that takes a `Database`.
     pub fn database(self) -> Database {
         self.database.get_untracked()

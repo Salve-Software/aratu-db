@@ -62,7 +62,7 @@ including its open pull requests #147 and #68. Features marked **planned** do no
 | `fetchNextPage`, `hasNextPage`               | `fetch_next_page()`, `has_next_page()`, `is_fetching_next_page()`         |
 | one page, read once                          | `.limit(30).after(last_row).all()`                                        |
 | `liveQueryThrottleMs` (#147)                 | writes of up to 8 ms are joined; choosing the interval is **planned**     |
-| `subscribeToChanges`                         | `db.on_change(\|tables\| …)`                                              |
+| `subscribeToChanges`                         | `db.on_change(\|tables\| …)`, or `db.on_change_of::<Task>(\|\| …)`          |
 
 ## Sync, account and Studio
 
