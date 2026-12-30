@@ -106,6 +106,9 @@ impl<'a> Table<'a> {
         let schema = self.schema(key)?;
         let insert = self.insert();
         let upsert = format!("{insert} {}", self.on_conflict(key));
+        let written_at = self
+            .only("updated_at", |attributes| attributes.is_updated_at)?
+            .map_or_else(|| quote!(::core::option::Option::None), Column::written_at);
         Ok(quote! {
             impl ::aratu_db::Table for #ident {
                 type Key = #key_kind;
@@ -126,8 +129,9 @@ impl<'a> Table<'a> {
                     }
                 }
 
-                fn written_at(_: ::aratu_db::Moment) -> ::core::option::Option<(&'static str, ::aratu_db::Value)> {
-                    ::core::option::Option::None
+                fn written_at(now: ::aratu_db::Moment) -> ::core::option::Option<(&'static str, ::aratu_db::Value)> {
+                    let _ = now;
+                    #written_at
                 }
             }
         })

@@ -61,6 +61,14 @@ fn a_table_has_exactly_one_primary_key() {
 }
 
 #[test]
+fn a_table_has_at_most_one_updated_at() {
+    assert_refused(&[(
+        r#"#[table(name = "a")] struct A { KEY, #[column(updated_at)] b: i64, #[column(updated_at)] c: i64 }"#,
+        "can only have one `updated_at`",
+    )]);
+}
+
+#[test]
 fn an_index_lists_existing_columns_and_is_declared_once() {
     assert_refused(&[
         (

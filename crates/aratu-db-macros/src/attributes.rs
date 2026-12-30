@@ -8,7 +8,7 @@ use syn::{
 
 const UNKNOWN_IN_TABLE: &str = "expected `name`, `index = […]` or `unique = […]`";
 const UNKNOWN_IN_COLUMN: &str =
-    "expected `primary_key`, `unique`, `index`, `default` or `references`";
+    "expected `primary_key`, `unique`, `index`, `default`, `references` or `updated_at`";
 
 #[derive(Default)]
 pub(crate) struct TableAttributes {
@@ -26,6 +26,7 @@ pub(crate) struct ColumnAttributes {
     pub(crate) is_primary_key: bool,
     pub(crate) is_unique: bool,
     pub(crate) is_indexed: bool,
+    pub(crate) is_updated_at: bool,
     pub(crate) default: Option<Expr>,
     pub(crate) references: Option<Type>,
 }
@@ -93,6 +94,8 @@ impl ColumnAttributes {
             self.is_unique = true;
         } else if meta.path.is_ident("index") {
             self.is_indexed = true;
+        } else if meta.path.is_ident("updated_at") {
+            self.is_updated_at = true;
         } else if meta.path.is_ident("default") {
             self.default = Some(meta.value()?.parse()?);
         } else if meta.path.is_ident("references") {

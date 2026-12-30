@@ -83,6 +83,13 @@ impl<'a> Column<'a> {
             parent: <#parent as ::aratu_db::Table>::NAME,
         }))
     }
+
+    pub(super) fn written_at(&self) -> TokenStream {
+        let Self { name, kind, .. } = self;
+        quote_spanned! {kind.span()=>
+            ::core::option::Option::Some((#name, <#kind as ::aratu_db::Clock>::read(now)))
+        }
+    }
 }
 
 fn checked_name(ident: &Ident) -> Result<String> {
