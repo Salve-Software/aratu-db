@@ -7,6 +7,7 @@
 mod cases;
 mod engine;
 mod opening;
+mod pages;
 mod queries;
 mod samples;
 mod tasks;
@@ -15,9 +16,10 @@ use std::env;
 
 use aratu::{Headless, column};
 
-const PARTS: [Part; 3] = [
+const PARTS: [Part; 4] = [
     Part("engine", engine::run),
     Part("queries", |_| queries::run()),
+    Part("pages", pages::run),
     Part("opening", |_| opening::run()),
 ];
 
