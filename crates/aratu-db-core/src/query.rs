@@ -1,5 +1,7 @@
 //! A query on one table.
 
+use std::fmt::Write;
+
 use crate::condition::Condition;
 use crate::ddl::DELETED_AT;
 use crate::quote::push_quoted;
@@ -14,11 +16,35 @@ pub struct Order {
     pub is_descending: bool,
 }
 
+/// A limit or an offset. A fixed one is written into the SQL, because SQLite prepares a statement again at every run if its
+/// limit is a parameter.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Count<P> {
+    Fixed(i64),
+    Param(P),
+}
+
+impl<P> Count<P> {
+    fn write(self, sql: &mut String, params: &mut Vec<P>) {
+        match self {
+            Self::Fixed(count) => {
+                let _ = write!(sql, "{count}");
+            }
+            Self::Param(param) => {
+                sql.push('?');
+                params.push(param);
+            }
+        }
+    }
+}
+
 /// A query on one table, which skips the deleted rows.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Query<P> {
     pub condition: Option<Condition<P>>,
     pub order: Vec<Order>,
+    pub limit: Option<Count<P>>,
+    pub offset: Option<Count<P>>,
 }
 
 impl<P> Default for Query<P> {
@@ -26,6 +52,8 @@ impl<P> Default for Query<P> {
         Self {
             condition: None,
             order: Vec::new(),
+            limit: None,
+            offset: None,
         }
     }
 }
@@ -49,6 +77,10 @@ impl<P> Query<P> {
         push_quoted(&mut sql, table);
         write_condition(self.condition, &mut sql, &mut params);
         write_order(&self.order, &mut sql);
+        match (self.limit, self.offset) {
+            (None, None) => {}
+            (limit, offset) => write_limit(limit, offset, &mut sql, &mut params),
+        }
         Statement { sql, params }
     }
 }
@@ -73,13 +105,28 @@ fn write_order(order: &[Order], sql: &mut String) {
     }
 }
 
+// SQL has no `OFFSET` without a `LIMIT`, and a limit of -1 returns all rows.
+fn write_limit<P>(
+    limit: Option<Count<P>>,
+    offset: Option<Count<P>>,
+    sql: &mut String,
+    params: &mut Vec<P>,
+) {
+    sql.push_str(" LIMIT ");
+    limit.unwrap_or(Count::Fixed(-1)).write(sql, params);
+    if let Some(offset) = offset {
+        sql.push_str(" OFFSET ");
+        offset.write(sql, params);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::condition::Comparison;
 
     #[test]
-    fn a_query_filters_and_sorts() {
+    fn parameters_have_the_order_of_their_placeholders() {
         let is_open = Condition::Compare("is_open", Comparison::Equal, 1);
         let query = Query {
             condition: Some(is_open),
@@ -93,11 +140,28 @@ mod tests {
                     is_descending: false,
                 },
             ],
+            limit: Some(Count::Param(2)),
+            offset: Some(Count::Param(3)),
         };
         let statement = query.into_statement("tasks", "\"id\"");
         let expected = "SELECT \"id\" FROM \"tasks\" WHERE \"deleted_at\" IS NULL AND \"is_open\" = ? \
-                        ORDER BY \"title\" DESC, \"id\"";
+                        ORDER BY \"title\" DESC, \"id\" LIMIT ? OFFSET ?";
         assert_eq!(statement.sql, expected);
-        assert_eq!(statement.params, [1]);
+        assert_eq!(statement.params, [1, 2, 3]);
+    }
+
+    #[test]
+    fn fixed_limits_are_written_into_the_sql() {
+        let sql = |limit, offset| {
+            let query = Query::<i32> {
+                limit,
+                offset,
+                ..Query::default()
+            };
+            query.into_statement("tasks", "1").sql
+        };
+        assert!(sql(Some(Count::Fixed(5)), None).ends_with("IS NULL LIMIT 5"));
+        assert!(sql(None, Some(Count::Fixed(5))).ends_with("IS NULL LIMIT -1 OFFSET 5"));
+        assert!(sql(None, None).ends_with("IS NULL"));
     }
 }

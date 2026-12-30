@@ -13,7 +13,7 @@ pub use condition::{Comparison, Condition};
 pub use ddl::DELETED_AT;
 pub use migration::existing::{Existing, ExistingColumn, ExistingObject};
 pub use migration::{MigrationError, plan_migration};
-pub use query::{Order, Query};
+pub use query::{Count, Order, Query};
 pub use schema::{
     ColumnKind, ColumnSchema, DefaultValue, IndexSchema, RelationSchema, Schema, TableSchema,
 };
