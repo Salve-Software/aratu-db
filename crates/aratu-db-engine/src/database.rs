@@ -13,6 +13,9 @@ use crate::store::{Changes, Store, Transaction};
 use crate::worker::Worker;
 use crate::{Error, Live, Params, Pending, live, runtime};
 
+// For fewer rows it takes longer to wake the other thread.
+const LONG_LIST: usize = 100;
+
 /// A SQLite database. Its clones share one connection, which closes with the last of them.
 #[derive(Clone, Debug)]
 pub struct Database {
@@ -161,6 +164,16 @@ impl Database {
             });
         });
         Pending::new(reply)
+    }
+
+    // To free the memory of a long list takes longer than all else that the UI thread does with it.
+    pub(crate) fn drop_rows<T: Send + 'static>(&self, rows: Vec<T>) {
+        if rows.len() >= LONG_LIST {
+            self.jobs.send(Job {
+                run: Box::new(move |_| drop(rows)),
+                is_alone: runtime::is_recorded(),
+            });
+        }
     }
 
     pub(crate) fn send(&self, job: impl FnOnce(&mut Worker) + Send + 'static) {

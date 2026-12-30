@@ -1,4 +1,4 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use aratu::{Signal, batch, effect, signal};
@@ -178,6 +178,33 @@ fn a_panic_while_reading_a_row_does_not_stop_the_database() {
     assert_eq!(prices.error(), Some(Error::Panicked));
     let second = wait(&mut app, database.execute(INSERT, ("Bread",)));
     assert_eq!(second.map(|changes| changes.rows), Ok(1));
+}
+
+#[test]
+fn the_ui_thread_does_not_free_the_rows_of_a_long_list() {
+    thread_local!(static FREED_HERE: Cell<usize> = const { Cell::new(0) });
+
+    #[derive(Clone, Deserialize)]
+    #[expect(dead_code, reason = "only the memory of a row matters")]
+    struct Title(String);
+
+    impl Drop for Title {
+        fn drop(&mut self) {
+            FREED_HERE.set(FREED_HERE.get() + 1);
+        }
+    }
+
+    let (mut app, database) = app_with_notes(&[]);
+    let titles: Vec<String> = (0..500).map(|number| format!("\"{number}\"")).collect();
+    let insert = "INSERT INTO notes (title) SELECT value FROM json_each(?1)";
+    let titles = (format!("[{}]", titles.join(",")),);
+    wait(&mut app, database.execute(insert, titles)).expect("500 notes");
+    let notes: Live<Title> = database.live("SELECT title FROM notes ORDER BY id", ());
+    app.settle();
+    database.execute("UPDATE notes SET title = 'Milk' WHERE id = 1", ());
+    app.settle();
+    assert_eq!(notes.with(Vec::len), 500);
+    assert_eq!(FREED_HERE.get(), 0);
 }
 
 #[test]

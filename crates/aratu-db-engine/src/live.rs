@@ -1,6 +1,7 @@
 //! Queries that run again when their tables change.
 
 use std::fmt;
+use std::mem;
 use std::ops::Deref;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
@@ -87,11 +88,12 @@ impl<T> Live<T> {
         })
     }
 
-    fn take(self, answer: Answer<T>) {
+    fn take(self, answer: Answer<T>) -> Vec<T> {
+        let mut old = Vec::new();
         batch(|| {
             let progress = match answer {
                 Ok(new) => {
-                    self.rows.update(|rows| *rows = new);
+                    self.rows.update(|rows| old = mem::replace(rows, new));
                     Progress::Read
                 }
                 Err(error) => Progress::Failed(error),
@@ -101,6 +103,7 @@ impl<T> Live<T> {
                 self.progress.set(progress);
             }
         });
+        old
     }
 }
 
@@ -171,7 +174,8 @@ pub(crate) fn live<T: DeserializeOwned + Send + 'static>(
     let id = LAST_ID.fetch_add(1, Ordering::Relaxed);
     let live = Live::new();
     let first = FirstAnswer::new();
-    let later = listen(move |answer| live.take(answer));
+    let taker = database.clone();
+    let later = listen(move |answer| taker.drop_rows(live.take(answer)));
 
     let (watcher, awaited, last) = (database.clone(), Arc::clone(&first), later.clone());
     effect(move || {
