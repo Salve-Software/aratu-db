@@ -1,6 +1,7 @@
 //! Compares `aratu-db` with SQL by hand, and measures the engine below both: `cargo run --release -p aratu-db-bench`.
 
 mod engine;
+mod opening;
 mod queries;
 mod samples;
 
@@ -11,4 +12,5 @@ fn main() {
     println!("{:44} {:>12} {:>12}", "median", "by hand", "aratu-db");
     engine::run(&mut app);
     queries::run();
+    opening::run();
 }
