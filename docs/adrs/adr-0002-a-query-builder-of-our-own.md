@@ -42,8 +42,9 @@ prepared statement, and a list can come from a signal.
 
 - Building a query with two conditions takes 0.25 µs on the UI thread. See
   [the measurements](../benchmarks/2026-12-30-first-measurements.md).
-- Reading or inserting many rows costs the same as by hand. A query for a single row costs 0.1 µs more, which is the time to
-  write its SQL.
+- Reading 10,000 rows is 20% faster than by hand, because the columns are read by position and not by name. Inserting them costs
+  the same, and changing a single row 0.1 µs more, which is the time to write its SQL.
+  See [the measurements](../benchmarks/2026-12-30-faster-reads.md).
 - What the builder lacks has to be written by hand, without checks.
 
 ## Prior Art

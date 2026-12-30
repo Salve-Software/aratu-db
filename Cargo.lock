@@ -139,6 +139,7 @@ name = "aratu-db-engine"
 version = "0.0.0-dev"
 dependencies = [
  "aratu",
+ "foldhash",
  "rusqlite",
  "rustix 1.1.7",
  "serde",

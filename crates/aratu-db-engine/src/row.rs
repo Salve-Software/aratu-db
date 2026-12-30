@@ -12,8 +12,14 @@ use serde::forward_to_deserialize_any;
 
 use crate::Error;
 
-pub(crate) fn read<T: DeserializeOwned>(row: &Row<'_>) -> Result<T, Error> {
-    T::deserialize(RowReader { row })
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Columns {
+    ByName,
+    InOrder,
+}
+
+pub(crate) fn read<T: DeserializeOwned>(row: &Row<'_>, columns: Columns) -> Result<T, Error> {
+    T::deserialize(RowReader { row, columns })
 }
 
 impl de::Error for Error {
@@ -36,6 +42,7 @@ impl de::Error for Error {
 #[derive(Clone, Copy)]
 struct RowReader<'de> {
     row: &'de Row<'de>,
+    columns: Columns,
 }
 
 impl<'de> RowReader<'de> {
@@ -52,7 +59,7 @@ impl<'de> RowReader<'de> {
         Error::Row(format!("column `{name}`: {reason}"))
     }
 
-    fn columns(self) -> ColumnsReader<'de> {
+    fn all_columns(self) -> ColumnsReader<'de> {
         ColumnsReader {
             row: self,
             next: 0,
@@ -74,7 +81,7 @@ impl<'de> de::Deserializer<'de> for RowReader<'de> {
     type Error = Error;
 
     fn deserialize_map<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
-        visitor.visit_map(self.columns())
+        visitor.visit_map(self.all_columns())
     }
 
     fn deserialize_struct<V: Visitor<'de>>(
@@ -83,11 +90,14 @@ impl<'de> de::Deserializer<'de> for RowReader<'de> {
         _fields: &'static [&'static str],
         visitor: V,
     ) -> Result<V::Value, Error> {
-        visitor.visit_map(self.columns())
+        match self.columns {
+            Columns::ByName => visitor.visit_map(self.all_columns()),
+            Columns::InOrder => visitor.visit_seq(self.all_columns()),
+        }
     }
 
     fn deserialize_seq<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
-        visitor.visit_seq(self.columns())
+        visitor.visit_seq(self.all_columns())
     }
 
     fn deserialize_tuple<V: Visitor<'de>>(
@@ -95,7 +105,7 @@ impl<'de> de::Deserializer<'de> for RowReader<'de> {
         _length: usize,
         visitor: V,
     ) -> Result<V::Value, Error> {
-        visitor.visit_seq(self.columns())
+        visitor.visit_seq(self.all_columns())
     }
 
     fn deserialize_tuple_struct<V: Visitor<'de>>(
@@ -104,7 +114,7 @@ impl<'de> de::Deserializer<'de> for RowReader<'de> {
         _length: usize,
         visitor: V,
     ) -> Result<V::Value, Error> {
-        visitor.visit_seq(self.columns())
+        visitor.visit_seq(self.all_columns())
     }
 
     fn deserialize_newtype_struct<V: Visitor<'de>>(

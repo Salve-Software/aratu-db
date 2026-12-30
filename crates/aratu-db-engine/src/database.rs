@@ -8,9 +8,13 @@ use serde::de::DeserializeOwned;
 use crate::jobs::{Job, Jobs, Migrations};
 use crate::live::LiveParams;
 use crate::open_files::{self, File};
+use crate::row::Columns;
 use crate::store::{Changes, Store, Transaction};
 use crate::worker::Worker;
 use crate::{Error, Live, Params, Pending, live, runtime};
+
+// For fewer rows it takes longer to wake the other thread.
+const LONG_LIST: usize = 100;
 
 /// A SQLite database. Its clones share one connection, which closes with the last of them.
 #[derive(Clone, Debug)]
@@ -56,8 +60,25 @@ impl Database {
         sql: impl Into<String>,
         params: impl Into<Params>,
     ) -> Pending<Vec<T>> {
-        let (sql, params) = (sql.into(), params.into());
-        self.run(move |store| store.query(&sql, &params, |_| Ok(())))
+        self.read(sql.into(), params.into(), Columns::ByName)
+    }
+
+    /// Runs a query whose columns have the order of the fields of the struct, which is quicker than to find each by its name.
+    pub fn query_in_order<T: DeserializeOwned + Send + 'static>(
+        &self,
+        sql: impl Into<String>,
+        params: impl Into<Params>,
+    ) -> Pending<Vec<T>> {
+        self.read(sql.into(), params.into(), Columns::InOrder)
+    }
+
+    fn read<T: DeserializeOwned + Send + 'static>(
+        &self,
+        sql: String,
+        params: Params,
+        columns: Columns,
+    ) -> Pending<Vec<T>> {
+        self.run(move |store| store.query(&sql, &params, columns, |_| Ok(())))
     }
 
     /// Runs several statements on the thread of the database. An error undoes all of them.
@@ -85,7 +106,7 @@ impl Database {
         params: impl LiveParams<Kind>,
     ) -> Live<T> {
         let (sql, params) = (Arc::<str>::from(sql), params.into_closure());
-        live::live(self, move || (Arc::clone(&sql), params()))
+        live::live(self, Columns::ByName, move || (Arc::clone(&sql), params()))
     }
 
     /// Returns rows like `live`, for a statement that changes too, such as an order that the user chooses. The closure reads
@@ -96,7 +117,20 @@ impl Database {
         Sql: Into<Arc<str>>,
         P: Into<Params>,
     {
-        live::live(self, move || {
+        live::live(self, Columns::ByName, move || {
+            let (sql, params) = statement();
+            (sql.into(), params.into())
+        })
+    }
+
+    /// Returns rows like `live_with`, for columns that have the order of the fields of the struct.
+    pub fn live_in_order<T, Sql, P>(&self, statement: impl Fn() -> (Sql, P) + 'static) -> Live<T>
+    where
+        T: DeserializeOwned + Send + 'static,
+        Sql: Into<Arc<str>>,
+        P: Into<Params>,
+    {
+        live::live(self, Columns::InOrder, move || {
             let (sql, params) = statement();
             (sql.into(), params.into())
         })
@@ -130,6 +164,16 @@ impl Database {
             });
         });
         Pending::new(reply)
+    }
+
+    // To free the memory of a long list takes longer than all else that the UI thread does with it.
+    pub(crate) fn drop_rows<T: Send + 'static>(&self, rows: Vec<T>) {
+        if rows.len() >= LONG_LIST {
+            self.jobs.send(Job {
+                run: Box::new(move |_| drop(rows)),
+                is_alone: runtime::is_recorded(),
+            });
+        }
     }
 
     pub(crate) fn send(&self, job: impl FnOnce(&mut Worker) + Send + 'static) {

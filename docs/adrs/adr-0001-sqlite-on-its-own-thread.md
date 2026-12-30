@@ -61,7 +61,8 @@ the SQLite of the system.
 
 ## Consequences
 
-- A write reaches a live list of 100 rows in 29 µs. See [the measurements](../benchmarks/2026-12-30-first-measurements.md).
+- A write reaches a live list of 100 rows in 25 µs. The UI thread takes 10 µs of it, for a list of any length, as the thread of
+  the database also frees the old rows. See [the measurements](../benchmarks/2026-12-30-faster-reads.md).
 - SQLite adds about 1 MB to an app for Android, by the measurements of ADR-0071. Apple platforms have it already.
 - A live query runs as a whole after every write to its tables. Long lists need pages.
 - A slow statement delays those after it.

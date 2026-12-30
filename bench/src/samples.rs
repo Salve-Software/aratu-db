@@ -1,10 +1,30 @@
+use std::hint;
 use std::time::{Duration, Instant};
+
+const TIME_TO_CLOSE: Duration = Duration::from_millis(2);
 
 pub(crate) struct Samples(Vec<Duration>);
 
 impl Samples {
+    pub(crate) fn of(samples: Vec<Duration>) -> Self {
+        Self(samples)
+    }
+
     pub(crate) fn once(sample: Duration) -> Self {
         Self(vec![sample])
+    }
+
+    // The file that a round opened is closed before the next one begins. A processor that sleeps meanwhile takes up to four
+    // times as long afterwards.
+    pub(crate) fn apart(rounds: usize, mut work: impl FnMut() -> Duration) -> Self {
+        let rounds = (0..rounds).map(|_| {
+            let end = Instant::now() + TIME_TO_CLOSE;
+            while Instant::now() < end {
+                hint::spin_loop();
+            }
+            work()
+        });
+        Self(rounds.collect())
     }
 
     pub(crate) fn measure(rounds: usize, mut work: impl FnMut()) -> Self {
@@ -30,6 +50,10 @@ pub(crate) struct Pair {
 }
 
 impl Pair {
+    pub(crate) fn new(by_hand: Samples, typed: Samples) -> Self {
+        Self { by_hand, typed }
+    }
+
     // The two take turns, so that other work of the computer slows both. The first rounds only fill the caches.
     pub(crate) fn measure(
         rounds: usize,

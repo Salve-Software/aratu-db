@@ -1,6 +1,7 @@
 //! Queries that run again when their tables change.
 
 use std::fmt;
+use std::mem;
 use std::ops::Deref;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
@@ -13,6 +14,7 @@ use aratu::{
 use serde::de::DeserializeOwned;
 
 use crate::first_answer::FirstAnswer;
+use crate::row::Columns;
 use crate::store::{RowsHasher, Store};
 use crate::worker::{HashOfRowsSent, LiveQuery};
 use crate::{Database, Error, Params, runtime};
@@ -86,11 +88,12 @@ impl<T> Live<T> {
         })
     }
 
-    fn take(self, answer: Answer<T>) {
+    fn take(self, answer: Answer<T>) -> Vec<T> {
+        let mut old = Vec::new();
         batch(|| {
             let progress = match answer {
                 Ok(new) => {
-                    self.rows.update(|rows| *rows = new);
+                    self.rows.update(|rows| old = mem::replace(rows, new));
                     Progress::Read
                 }
                 Err(error) => Progress::Failed(error),
@@ -100,6 +103,7 @@ impl<T> Live<T> {
                 self.progress.set(progress);
             }
         });
+        old
     }
 }
 
@@ -138,6 +142,7 @@ impl<T: Clone + 'static> IntoItems<T, FromSignal> for Live<T> {
 struct Query<T> {
     sql: Arc<str>,
     params: Params,
+    columns: Columns,
     deliver: Box<dyn Fn(Answer<T>) + Send>,
 }
 
@@ -145,7 +150,7 @@ impl<T: DeserializeOwned> Query<T> {
     fn run(&mut self, store: Result<&mut Store, Error>, sent: &mut HashOfRowsSent) {
         let mut hasher = RowsHasher::default();
         let answer = store.and_then(|store| {
-            let read = || store.query(&self.sql, &self.params, |row| hasher.add(row));
+            let read = || store.query(&self.sql, &self.params, self.columns, |row| hasher.add(row));
             catch_unwind(AssertUnwindSafe(read)).unwrap_or(Err(Error::Panicked))
         });
         if let Err(error) = &answer {
@@ -162,13 +167,15 @@ impl<T: DeserializeOwned> Query<T> {
 
 pub(crate) fn live<T: DeserializeOwned + Send + 'static>(
     database: &Database,
+    columns: Columns,
     statement: impl Fn() -> (Arc<str>, Params) + 'static,
 ) -> Live<T> {
     static LAST_ID: AtomicU64 = AtomicU64::new(0);
     let id = LAST_ID.fetch_add(1, Ordering::Relaxed);
     let live = Live::new();
     let first = FirstAnswer::new();
-    let later = listen(move |answer| live.take(answer));
+    let taker = database.clone();
+    let later = listen(move |answer| taker.drop_rows(live.take(answer)));
 
     let (watcher, awaited, last) = (database.clone(), Arc::clone(&first), later.clone());
     effect(move || {
@@ -182,6 +189,7 @@ pub(crate) fn live<T: DeserializeOwned + Send + 'static>(
         let mut query = Query {
             sql: Arc::clone(&sql),
             params,
+            columns,
             deliver: Box::new(deliver),
         };
         let query = LiveQuery::new(id, sql, move |store, sent| query.run(store, sent));

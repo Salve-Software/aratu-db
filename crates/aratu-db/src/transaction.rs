@@ -1,7 +1,7 @@
 use std::fmt;
 
 use aratu::Moment;
-use aratu_db_engine::{Changes, Error, Params};
+use aratu_db_engine::{Changes, Error, Params, Value};
 use serde::de::DeserializeOwned;
 
 use crate::{Row, Select, Table, UnfilteredDelete, Update};
@@ -65,6 +65,14 @@ impl<'a, 'b> Transaction<'a, 'b> {
         params: impl Into<Params>,
     ) -> Result<Vec<R>, Error> {
         self.inner.query(sql, params)
+    }
+
+    pub(crate) fn query_in_order<R: DeserializeOwned>(
+        &mut self,
+        sql: &str,
+        params: Vec<Value>,
+    ) -> Result<Vec<R>, Error> {
+        self.inner.query_in_order(sql, params)
     }
 }
 

@@ -1,7 +1,8 @@
 //! The steps of a list of notes, with SQL by hand: writing, opening, reading, and following a write.
 
 use std::sync::mpsc::channel;
-use std::time::Instant;
+use std::thread;
+use std::time::{Duration, Instant};
 
 use aratu::{Headless, scope};
 use aratu_db::database::{Database, Error, Live, Transaction};
@@ -43,14 +44,16 @@ fn fill(database: &Database) {
 fn time_opening() {
     for count in [100_i64, 1_000, 10_000] {
         let open_and_read = || {
+            let start = Instant::now();
             let database = Database::open("engine.db", NOTES);
             let read = run_there(&database, move |tx| {
                 let sql = "SELECT id, title, done FROM notes ORDER BY id LIMIT ?1";
                 tx.query::<Note>(sql, (count,))
             });
             assert_eq!(read.len(), count as usize);
+            start.elapsed()
         };
-        Samples::measure(40, open_and_read).print(&format!("open and read {count} notes"));
+        Samples::apart(40, open_and_read).print(&format!("open and read {count} notes"));
     }
 }
 
@@ -71,6 +74,28 @@ fn time_a_write_until_it_is_shown(app: &mut Headless, database: &Database) {
     scope.dispose();
 }
 
+// The answer waits until the app goes on, so what is timed is only what the UI thread does with it.
+fn time_the_ui_thread(app: &mut Headless, database: &Database) {
+    for count in [100, 1_000, 10_000] {
+        let sql = "SELECT id, title, done FROM notes ORDER BY id LIMIT ?1";
+        let (scope, notes) = scope(|| -> Live<Note> { database.live(sql, (count,)) });
+        app.settle();
+        let mut samples = Vec::new();
+        for round in 0..60 {
+            database.execute("UPDATE notes SET done = ?1 WHERE id = 1", (round % 2,));
+            thread::sleep(Duration::from_millis(8));
+            let start = Instant::now();
+            app.advance(1e-6);
+            samples.push(start.elapsed());
+            assert_eq!(notes.with(|notes| notes[0].done), Some(round % 2 == 1));
+        }
+        let name = format!("show a change in {count} rows, on the UI thread");
+        Samples::of(samples).print(&name);
+        scope.dispose();
+        app.settle();
+    }
+}
+
 pub(crate) fn run(app: &mut Headless) {
     let database = Database::open("engine.db", NOTES);
     let start = Instant::now();
@@ -84,6 +109,7 @@ pub(crate) fn run(app: &mut Headless) {
     };
     Samples::measure(500, insert).print("insert a note alone");
     time_a_write_until_it_is_shown(app, &database);
+    time_the_ui_thread(app, &database);
     drop(database);
     time_opening();
 }

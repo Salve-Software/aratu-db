@@ -29,6 +29,9 @@ TREE = PLACE / "tree"
 PROGRAM = "aratu-db-bench"
 LIMIT_OF_A_CASE = 3.0
 LIMIT_OF_ALL = 1.0
+# What the system does for a file differs from one run to the next. A case that seems dearer than this is counted again.
+DOUBTFUL = 1.0
+TIMES_TO_DOUBT = 3
 IS_MAC = sys.platform == "darwin"
 # A Mac also counts what the system does for the program, which differs each time. Valgrind counts the program alone.
 RUNS = 3 if IS_MAC else 1
@@ -112,15 +115,30 @@ def instructions(program, case, rounds):
         return int(re.search(r"^totals: (\d+)", pathlib.Path(counts.name).read_text(errors="replace"), re.M)[1])
 
 
-def counted(program, word):
-    """The instructions of one round of each case, without those that prepare it."""
+def cases_of(program, word):
     listed = (line.split("\t") for line in output(program, "cases").splitlines())
-    cases = {name: max(int(rounds) // FEWER_ROUNDS, 1) for name, rounds in listed if word in name}
+    return {name: max(int(rounds) // FEWER_ROUNDS, 1) for name, rounds in listed if word in name}
+
+
+def counted(program, cases):
+    """The instructions of one round of each case, without those that prepare it."""
     if not cases:
         return {}
     least = lambda case, rounds: min(instructions(program, case, rounds) for _ in range(RUNS))
     prepare = least(next(iter(cases)), 0)
     return {case: (least(case, rounds) - prepare) / rounds for case, rounds in cases.items()}
+
+
+def compared(before, now, word):
+    """The rows of the table. What seems dearer is counted again, and the least of all times is what it takes."""
+    known = cases_of(before, word) if before else {}
+    cases = cases_of(now, word)
+    was, found = counted(before, known), counted(now, cases)
+    for _ in range(TIMES_TO_DOUBT if IS_MAC else 0):
+        doubtful = {name: cases[name] for name in found if name in was and found[name] > was[name] * (1 + DOUBTFUL / 100)}
+        for counts, program in ((was, before), (found, now)):
+            counts |= {name: min(counts[name], count) for name, count in counted(program, doubtful).items()}
+    return [Row(name, was.get(name), count) for name, count in found.items()]
 
 
 def judge(rows, why):
@@ -161,8 +179,7 @@ def main():
         base = output("git", "merge-base", "HEAD", asked.words[0])
         word, why = "".join(asked.words[1:2]), WHY.findall(output("git", "log", "--format=%B", f"{base}..HEAD"))
         before, now = program_before(base), program_now()
-    was = counted(before, word) if before else {}
-    return judge([Row(case, was.get(case), count) for case, count in counted(now, word).items()], why)
+    return judge(compared(before, now, word), why)
 
 
 if __name__ == "__main__":

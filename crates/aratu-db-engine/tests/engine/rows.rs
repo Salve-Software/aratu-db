@@ -1,8 +1,8 @@
 use aratu::Headless;
-use aratu_db_engine::Database;
+use aratu_db_engine::{Database, Live};
 use serde::Deserialize;
 
-use crate::app::{Note, app_with_notes, wait};
+use crate::app::{Note, app_with_notes, note, wait};
 
 fn error_of(app: &mut Headless, database: &Database, sql: &str) -> String {
     let error = wait(app, database.query::<Note>(sql, ()));
@@ -37,6 +37,18 @@ fn a_struct_takes_the_columns_by_name() {
         parent: None,
     };
     assert_eq!(lists, [expected]);
+}
+
+#[test]
+fn a_struct_can_take_the_columns_in_order() {
+    let (mut app, database) = app_with_notes(&["Milk"]);
+    let sql = "SELECT id, title AS name, done AS is_done FROM notes";
+    let by_name = database.query::<Note>(sql, ());
+    wait(&mut app, by_name).expect_err("columns with other names");
+    let in_order = database.query_in_order::<Note>(sql, ());
+    assert_eq!(wait(&mut app, in_order), Ok(vec![note(1, "Milk")]));
+    let live: Live<Note> = database.live_in_order(move || (sql, ()));
+    assert_eq!(live.get(), [note(1, "Milk")]);
 }
 
 #[test]

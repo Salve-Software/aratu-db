@@ -1,20 +1,22 @@
 //! The connection to SQLite. It finds out which tables each statement reads and writes.
 
 use std::collections::{BTreeSet, HashMap};
-use std::hash::{DefaultHasher, Hash, Hasher};
+use std::hash::{BuildHasher, Hash, Hasher};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use foldhash::quality::{FixedState, FoldHasher};
 use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
 use rusqlite::types::ValueRef;
 use rusqlite::{Connection, Row, params_from_iter};
 use serde::de::DeserializeOwned;
 
+use crate::row::{self, Columns};
 use crate::turns::CAN_RELOAD;
-use crate::{Error, Params, migrations, row};
+use crate::{Error, Params, migrations};
 
 const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_STATEMENTS: usize = 256;
@@ -50,7 +52,7 @@ impl Tables {
 pub(crate) struct Store {
     connection: Connection,
     preparing: Arc<Mutex<Tables>>,
-    statements: HashMap<String, Rc<Tables>>,
+    statements: HashMap<String, Rc<Tables>, FixedState>,
     changed: BTreeSet<String>,
 }
 
@@ -76,7 +78,7 @@ impl Store {
         Ok(Self {
             connection,
             preparing,
-            statements: HashMap::new(),
+            statements: HashMap::default(),
             changed: BTreeSet::new(),
         })
     }
@@ -131,12 +133,20 @@ impl Store {
         let has_changed = self.connection.total_changes() != before;
         let is_new_schema = tables.written.contains(SCHEMA_TABLE);
         if has_changed || is_new_schema {
-            self.changed.extend(tables.written.iter().cloned());
+            self.note_changed(&tables.written);
         }
         if is_new_schema {
             self.statements.clear();
         }
         Ok((result, has_changed))
+    }
+
+    fn note_changed(&mut self, tables: &BTreeSet<String>) {
+        for table in tables {
+            if !self.changed.contains(table) {
+                self.changed.insert(table.clone());
+            }
+        }
     }
 
     pub(crate) fn execute(&mut self, sql: &str, params: &Params) -> Result<Changes, Error> {
@@ -154,6 +164,7 @@ impl Store {
         &mut self,
         sql: &str,
         params: &Params,
+        columns: Columns,
         mut on_row: impl FnMut(&Row<'_>) -> Result<(), Error>,
     ) -> Result<Vec<T>, Error> {
         let (values, _) = self.track(sql, |connection| {
@@ -162,7 +173,7 @@ impl Store {
             let mut values = Vec::new();
             while let Some(row) = rows.next()? {
                 on_row(row)?;
-                values.push(row::read(row)?);
+                values.push(row::read(row, columns)?);
             }
             Ok(values)
         })?;
@@ -209,12 +220,28 @@ impl Transaction<'_> {
         sql: &str,
         params: impl Into<Params>,
     ) -> Result<Vec<T>, Error> {
-        self.0.query(sql, &params.into(), |_| Ok(()))
+        let params = params.into();
+        self.0.query(sql, &params, Columns::ByName, |_| Ok(()))
+    }
+
+    /// Runs a query whose columns have the order of the fields of the struct, which is quicker than to find each by its name.
+    pub fn query_in_order<T: DeserializeOwned>(
+        &mut self,
+        sql: &str,
+        params: impl Into<Params>,
+    ) -> Result<Vec<T>, Error> {
+        let params = params.into();
+        self.0.query(sql, &params, Columns::InOrder, |_| Ok(()))
     }
 }
 
-#[derive(Default)]
-pub(crate) struct RowsHasher(DefaultHasher);
+pub(crate) struct RowsHasher(FoldHasher<'static>);
+
+impl Default for RowsHasher {
+    fn default() -> Self {
+        Self(FixedState::default().build_hasher())
+    }
+}
 
 impl RowsHasher {
     pub(crate) fn add(&mut self, row: &Row<'_>) -> Result<(), Error> {
