@@ -61,6 +61,7 @@ pub(crate) fn run() {
         shared.compare_reads();
         shared.compare_updates();
         shared.compare_lists();
+        shared.compare_pages();
         sender.send(()).expect("a receiver");
         Ok(())
     });
@@ -167,6 +168,27 @@ impl Shared<'_, '_, '_> {
             };
             Pair::measure(2_000, by_hand, typed)
                 .print(&format!("read {count} rows with `in_array`"));
+        }
+    }
+
+    fn compare_pages(&self) {
+        let order = "ORDER BY \"updated_at\" DESC, \"id\" DESC";
+        let sql = format!("{} {order} LIMIT 50 OFFSET ?", select_all());
+        for depth in [0_u32, 5_000, 9_900] {
+            let read = format!("{} {order} LIMIT {depth}", select_all());
+            let before = self.0.borrow_mut().query::<Task>(&read, ());
+            let before = before.expect("rows").pop();
+            let typed = || {
+                let mut tx = self.0.borrow_mut();
+                let query = tx
+                    .select::<Task>()
+                    .order_by(Task::updated_at.desc())
+                    .limit(50);
+                black_box(query.after(before.as_ref()).all().expect("rows").len());
+            };
+            let by_hand = || self.read(&sql, vec![depth.into()]);
+            let name = format!("read 50 rows after {depth} (by hand: OFFSET)");
+            Pair::measure(1_000, by_hand, typed).print(&name);
         }
     }
 }
