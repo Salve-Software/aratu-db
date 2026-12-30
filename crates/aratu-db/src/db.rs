@@ -78,6 +78,11 @@ impl Db {
         self.database().execute(T::INSERT, row.into_values())
     }
 
+    /// Inserts a row, or replaces the one with its primary key, even if that was deleted.
+    pub fn upsert<T: Table>(self, row: T) -> Pending<Changes> {
+        self.database().execute(T::UPSERT, row.into_values())
+    }
+
     /// Runs SQL that returns no rows, even if the result is not awaited.
     pub fn execute(self, sql: impl Into<String>, params: impl Into<Params>) -> Pending<Changes> {
         self.database().execute(sql, params)
