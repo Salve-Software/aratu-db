@@ -21,6 +21,9 @@ mod table;
 mod transaction;
 mod update;
 
+#[cfg(doctest)]
+mod refused;
+
 pub use aratu::Moment;
 pub use aratu_db_core::{Schema, Statement};
 /// SQL by hand, with migrations: what `aratu::database` was, with the same names.
