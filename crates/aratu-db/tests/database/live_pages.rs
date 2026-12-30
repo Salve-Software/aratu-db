@@ -132,6 +132,32 @@ fn a_filter_that_changes_begins_with_the_first_page() {
 }
 
 #[test]
+fn another_order_begins_with_its_first_page_and_the_same_one_does_not() {
+    let mut app = app_with_sizes(30);
+    let db = app.db();
+    let (order, is_changed) = (signal(1), signal(false));
+    let (_scope, tasks) = scope(|| {
+        db.pages_with(PAGE, move || {
+            is_changed.get();
+            let tasks = db.select::<Task>();
+            match order.get() {
+                1 => tasks.order_by(Task::id.asc()),
+                _ => tasks.order_by(Task::id.desc()),
+            }
+        })
+    });
+    tasks.fetch_next_page();
+    app.settle();
+    is_changed.set(true);
+    app.settle();
+    assert_eq!(tasks.with(Vec::len), 14);
+    order.set(2);
+    app.settle();
+    assert_eq!(tasks.with(Vec::len), PAGE as usize);
+    assert_eq!(tasks.with(|tasks| tasks[0].id.clone()), "029");
+}
+
+#[test]
 fn whatever_is_written_the_pages_are_the_first_rows() {
     for seed in 1..=6_u64 {
         let mut state = seed * 104_729;

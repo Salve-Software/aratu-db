@@ -1,4 +1,7 @@
-use aratu::{memo, scope, signal};
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use aratu::{batch, effect, memo, scope, signal};
 
 use crate::tables::{Task, app_with_three_tasks, ids, task};
 
@@ -48,6 +51,53 @@ fn a_live_query_follows_its_signals() {
     wanted.set(vec![1, 2]);
     limit.set(1);
     assert_eq!(shown(), "b");
+}
+
+#[test]
+fn the_filter_and_the_order_of_a_live_query_can_change() {
+    let mut app = app_with_three_tasks();
+    let db = app.db();
+    let (is_by_title, project) = (signal(false), signal(None::<i64>));
+    let (_scope, tasks) = scope(|| {
+        db.live_with(move || {
+            let mut tasks = db.select::<Task>();
+            if let Some(project) = project.get() {
+                tasks = tasks.filter(Task::project_id.eq(project));
+            }
+            if is_by_title.get() {
+                tasks.order_by(Task::title.asc())
+            } else {
+                tasks.order_by(Task::id.asc())
+            }
+        })
+    });
+    let shown = Rc::new(RefCell::new(Vec::new()));
+    let place = Rc::clone(&shown);
+    effect(move || place.borrow_mut().push(ids(tasks.get())));
+    app.settle();
+    is_by_title.set(true);
+    app.settle();
+    project.set(Some(1));
+    app.settle();
+    db.insert(task("d", "Apples"));
+    app.settle();
+    batch(|| (is_by_title.set(false), project.set(None)));
+    app.settle();
+    assert_eq!(*shown.borrow(), ["abc", "cba", "ba", "dba", "abcd"]);
+}
+
+#[test]
+fn a_changing_query_can_have_a_limit_from_a_signal() {
+    let mut app = app_with_three_tasks();
+    let db = app.db();
+    let limit = signal(1_u32);
+    let query = move || db.select::<Task>().order_by(Task::id.asc()).limit(limit);
+    let (_scope, tasks) = scope(|| db.live_with(query));
+    app.settle();
+    assert_eq!(ids(tasks.get_untracked()), "a");
+    limit.set(2);
+    app.settle();
+    assert_eq!(ids(tasks.get_untracked()), "ab");
 }
 
 #[test]
