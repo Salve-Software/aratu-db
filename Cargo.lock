@@ -126,6 +126,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "aratu-db-macros"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "aratu-dev"
 version = "0.1.2"
 source = "git+https://github.com/Salve-Software/aratu?tag=v0.1.2#df166583a5ac8968c9ebe6684e30dfc19e02960f"
