@@ -3,6 +3,10 @@ use std::time::{Duration, Instant};
 pub(crate) struct Samples(Vec<Duration>);
 
 impl Samples {
+    pub(crate) fn of(samples: Vec<Duration>) -> Self {
+        Self(samples)
+    }
+
     pub(crate) fn once(sample: Duration) -> Self {
         Self(vec![sample])
     }
