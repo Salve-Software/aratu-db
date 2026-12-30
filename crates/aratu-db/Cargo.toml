@@ -16,7 +16,9 @@ bundled = ["aratu-db-engine/bundled"]
 aratu.workspace = true
 aratu-db-core.workspace = true
 aratu-db-engine.workspace = true
+aratu-db-macros.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true

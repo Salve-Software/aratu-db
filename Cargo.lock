@@ -113,7 +113,9 @@ dependencies = [
  "aratu",
  "aratu-db-core",
  "aratu-db-engine",
+ "aratu-db-macros",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
