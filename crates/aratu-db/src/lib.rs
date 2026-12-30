@@ -6,6 +6,7 @@ mod columns;
 mod condition;
 mod db;
 mod field;
+mod filtered;
 #[doc(hidden)]
 pub mod macros;
 mod marker;
@@ -14,6 +15,7 @@ mod operand;
 mod order;
 mod select;
 mod table;
+mod update;
 
 pub use aratu::Moment;
 pub use aratu_db_core::{Schema, Statement};
@@ -29,12 +31,14 @@ pub use columns::Columns;
 pub use condition::{Condition, and, or};
 pub use db::Db;
 pub use field::{Clock, Field, Key, Listed};
+pub use filtered::Filtered;
 pub use operand::list::IntoList;
 pub use operand::{IntoOperand, Operand};
 pub use order::Order;
 pub use select::Select;
 pub use select::answer::Answer;
 pub use table::{Row, Table};
+pub use update::{UnfilteredUpdate, Update};
 
 /// What most files of an app import.
 pub mod prelude {
