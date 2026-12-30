@@ -87,6 +87,14 @@ fn a_list_of_many_tasks_loads_them_as_it_is_scrolled() {
     assert!(app.find("10,000 open").is_some());
     app.scroll_to("Task 150");
     assert!(app.find("Finish Task 150").is_some());
+
+    app.tap("Search");
+    app.type_text("ta");
+    app.settle();
+    assert!(
+        app.find("Finish Task 1").is_some(),
+        "the list is at its start"
+    );
 }
 
 #[test]
