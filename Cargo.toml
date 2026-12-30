@@ -12,6 +12,9 @@ publish = false
 
 [workspace.dependencies]
 aratu = { git = "https://github.com/Salve-Software/aratu", tag = "v0.1.2" }
+aratu-db-core = { path = "crates/aratu-db-core" }
+aratu-db-engine = { path = "crates/aratu-db-engine" }
+aratu-db-macros = { path = "crates/aratu-db-macros" }
 proc-macro2 = "1"
 quote = "1"
 rusqlite = { version = "0.44", default-features = false }
