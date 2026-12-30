@@ -9,6 +9,7 @@ mod db;
 mod delete;
 mod field;
 mod filtered;
+mod infinite_list;
 #[doc(hidden)]
 pub mod macros;
 mod marker;
@@ -39,6 +40,7 @@ pub use db::Db;
 pub use delete::UnfilteredDelete;
 pub use field::{Clock, Field, Key, Listed};
 pub use filtered::Filtered;
+pub use infinite_list::infinite_list;
 pub use marker::{Limited, Unlimited, WithoutLimit};
 pub use operand::list::IntoList;
 pub use operand::{IntoOperand, Operand};
@@ -52,7 +54,7 @@ pub use update::{UnfilteredUpdate, Update};
 
 /// What most files of an app import.
 pub mod prelude {
-    pub use crate::{ColumnEnum, Db, Row, Table, tables};
+    pub use crate::{ColumnEnum, Db, Row, Table, infinite_list, tables};
 }
 
 /// Lists the tables of an app, for `Db::open`: `tables![Project, Task]`.

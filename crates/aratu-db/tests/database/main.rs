@@ -4,6 +4,7 @@ mod adoption;
 mod app;
 mod changes;
 mod conditions;
+mod infinite_list;
 mod inserts;
 mod live;
 mod live_pages;
