@@ -56,12 +56,10 @@ fn only_the_new_migrations_run_on_an_old_file() {
 }
 
 #[test]
-fn an_old_file_keeps_its_foreign_keys_and_its_journal() {
+fn an_old_file_keeps_its_foreign_keys() {
     let mut app = app();
     let database = open_old_file(&[NOTES, TAGS]);
     let orphan = database.execute("INSERT INTO tags VALUES (7, 'food')", ());
     let orphan = wait(&mut app, orphan);
     assert!(matches!(orphan, Err(Error::Constraint(_))), "{orphan:?}");
-    let journal = database.query::<String>("PRAGMA journal_mode", ());
-    assert_eq!(wait(&mut app, journal), Ok(vec!["wal".to_owned()]));
 }

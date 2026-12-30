@@ -5,10 +5,6 @@
 pub(crate) const IS_SQLITE_IN_THE_APP: bool =
     cfg!(any(feature = "bundled", not(target_vendor = "apple")));
 
-pub(crate) fn code_version() -> u32 {
-    aratu::code_version()
-}
-
 pub(crate) fn is_recorded() -> bool {
     aratu::is_taped()
 }

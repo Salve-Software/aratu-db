@@ -4,7 +4,6 @@ use std::path::Path;
 use std::sync::mpsc::{Sender, channel};
 use std::thread;
 
-use crate::runtime::{self, IS_SQLITE_IN_THE_APP};
 use crate::turns::Turns;
 use crate::worker::Worker;
 
@@ -16,10 +15,7 @@ pub(crate) struct Job {
 }
 
 #[derive(Debug)]
-pub(crate) struct Jobs {
-    sender: Sender<Job>,
-    code_version: u32,
-}
+pub(crate) struct Jobs(Sender<Job>);
 
 impl Jobs {
     pub(crate) fn start(path: &Path, migrations: Migrations) -> Self {
@@ -32,30 +28,14 @@ impl Jobs {
                 turns.take(|| worker.run_burst(job, &received));
                 worker.answer();
             }
-            worker.close();
+            turns.take(|| drop(worker));
         };
         let thread = thread::Builder::new().name("aratu-database".into());
         thread.spawn(work).expect("a thread for the database");
-        Self {
-            sender,
-            code_version: runtime::code_version(),
-        }
+        Self(sender)
     }
 
     pub(crate) fn send(&self, job: Job) {
-        let _ = self.sender.send(job);
-    }
-}
-
-// After a reload, the old copy of SQLite does not know of the new one. As the last user of the file it would delete the
-// `-wal` that the new copy writes to, and those writes would be lost.
-impl Drop for Jobs {
-    fn drop(&mut self) {
-        if IS_SQLITE_IN_THE_APP && self.code_version != runtime::code_version() {
-            self.send(Job {
-                run: Box::new(|worker| worker.stays_open = true),
-                is_alone: true,
-            });
-        }
+        let _ = self.0.send(job);
     }
 }

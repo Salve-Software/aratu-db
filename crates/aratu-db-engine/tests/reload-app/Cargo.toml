@@ -1,0 +1,20 @@
+[package]
+name = "reloading"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata.aratu]
+name = "Reloading"
+identifier = "dev.aratu.db.reloading"
+languages = ["en"]
+
+[dependencies]
+aratu = { git = "https://github.com/Salve-Software/aratu", tag = "v0.1.2" }
+aratu-db-engine = { path = "../.." }
+
+[profile.dev]
+debug = false
+
+# It is not part of the workspace, as only `scripts/test_reload.py` builds it.
+[workspace]

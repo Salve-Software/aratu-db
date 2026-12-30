@@ -43,9 +43,10 @@ refer to them. The bundled SQLite has foreign keys on by default and Apple's has
 table again used to delete its children on Android only.
 
 **A reloaded app keeps its data.** `aratu run` loads the new version of an app beside the old one, and on Android each has its
-own copy of SQLite. The locks of SQLite do not work between two copies in one process. In debug builds the copies take turns
-with a file lock, once for each burst, and after a reload the old connection stays open. Apple platforms do not need this,
-because all code of a process shares the SQLite of the system.
+own copy of SQLite. The locks of SQLite do not work between two copies in one process. So in a debug build the copies take
+turns with a file lock, once for each burst, and the journal is `DELETE` instead of WAL: the copy that closes first would
+delete the `-wal` that the other one still writes to. Apple platforms do not need this, because all code of a process shares
+the SQLite of the system.
 
 ## Alternatives Considered
 
@@ -53,8 +54,10 @@ because all code of a process shares the SQLite of the system.
 - **`sqlite3_update_hook`.** It reports neither a `DELETE` without `WHERE` nor which tables a query reads.
 - **Comparing rows as values.** Every struct would need `PartialEq`, and the last rows a copy.
 - **Several connections.** WAL allows reads during a write. Nothing measured needs it yet.
-- **Only leaving the old connection open after a reload.** Both copies still wrote at once for a moment. On an emulator with
-  Android 17, five reloads of an app that never stops writing damaged its file. With both measures no confirmed write was lost.
+- **`DELETE` without taking turns.** It is enough if one version writes after the other. On an emulator with Android 17, five
+  reloads of an app that never stops writing damaged its file. With both measures no confirmed write was lost.
+- **WAL, taking turns, and never closing the old connection.** No write was lost either. Each reload left a connection open, and
+  the engine needed one more hidden function of Aratu.
 
 ## Consequences
 
@@ -62,8 +65,8 @@ because all code of a process shares the SQLite of the system.
 - SQLite adds about 1 MB to an app for Android, by the measurements of ADR-0071. Apple platforms have it already.
 - A live query runs as a whole after every write to its tables. Long lists need pages.
 - A slow statement delays those after it.
-- Each reload during development leaves a connection open on Android.
-- The engine calls seven functions that Aratu hides from its documentation. They are all in `runtime.rs`, and the version of
+- During development on Android, a write waits for the disk and there is one more file beside each database.
+- The engine calls six functions that Aratu hides from its documentation. They are all in `runtime.rs`, and the version of
   Aratu is fixed because of them.
 
 ## Prior Art
@@ -76,4 +79,4 @@ because all code of a process shares the SQLite of the system.
 
 ## References
 
-- `crates/aratu-db-engine/`
+- `crates/aratu-db-engine/`, `scripts/test_reload.py`
