@@ -2,7 +2,7 @@
 
 pub(crate) mod list;
 
-use aratu_db_core::Statement;
+use aratu_db_core::{Count, Statement};
 use aratu_db_engine::Value;
 
 use crate::Field;
@@ -19,6 +19,13 @@ impl Operand {
 
     pub(crate) fn map(self, change: fn(Value) -> Value) -> Self {
         Self(change(self.0))
+    }
+
+    pub(crate) fn into_count(self) -> Count<Self> {
+        match self.0 {
+            Value::Integer(count) => Count::Fixed(count),
+            value => Count::Param(Self(value)),
+        }
     }
 }
 

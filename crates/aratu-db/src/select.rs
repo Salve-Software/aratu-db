@@ -1,5 +1,6 @@
 //! Builds the queries on a table. `on_database` runs them.
 
+pub(crate) mod answer;
 mod on_database;
 
 use std::marker::PhantomData;
@@ -8,10 +9,10 @@ use aratu_db_core::{Query, Statement};
 use aratu_db_engine::Value;
 
 use crate::operand::with_current_values;
-use crate::{Condition, Operand, Order, Table};
+use crate::{Condition, IntoOperand, Operand, Order, Table};
 
 /// A query on the table `T` that reads each row into an `R`. Deleted rows are never found.
-#[must_use = "a query does not run until `all`"]
+#[must_use = "a query does not run until `all` or `first`"]
 pub struct Select<T, R, Executor> {
     executor: Executor,
     query: Query<Operand>,
@@ -38,6 +39,17 @@ impl<T: Table, R, Executor> Select<T, R, Executor> {
     /// Sorts the rows. A second call sorts those that are equal in the first order.
     pub fn order_by(mut self, order: Order<T>) -> Self {
         self.query.order.push(order.order);
+        self
+    }
+
+    pub fn limit<Marker>(mut self, limit: impl IntoOperand<u32, Marker>) -> Self {
+        self.query.limit = Some(limit.into_operand().into_count());
+        self
+    }
+
+    /// Skips the first rows, which SQLite reads all the same.
+    pub fn offset<Marker>(mut self, offset: impl IntoOperand<u32, Marker>) -> Self {
+        self.query.offset = Some(offset.into_operand().into_count());
         self
     }
 

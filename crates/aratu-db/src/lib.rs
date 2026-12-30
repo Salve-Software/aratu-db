@@ -31,6 +31,7 @@ pub use operand::list::IntoList;
 pub use operand::{IntoOperand, Operand};
 pub use order::Order;
 pub use select::Select;
+pub use select::answer::Answer;
 pub use table::{Row, Table};
 
 /// What most files of an app import.

@@ -12,6 +12,18 @@ fn a_row_is_read_as_it_was_written() {
 }
 
 #[test]
+fn first_is_one_row_or_none() {
+    let mut app = app_with_three_tasks();
+    app.run(async |db| {
+        let ordered = || db.select::<Task>().order_by(Task::id.desc());
+        let last = ordered().first().await.expect("a query");
+        assert_eq!(last.map(|task| task.id), Some("c".into()));
+        let none = ordered().filter(Task::id.eq("z")).first().await;
+        assert_eq!(none, Ok(None));
+    });
+}
+
+#[test]
 fn an_enum_is_stored_by_its_serde_name() {
     let mut app = app_with_three_tasks();
     let states = app.run(async |db| {
@@ -29,6 +41,18 @@ fn a_second_order_sorts_equal_rows() {
         ordered.order_by(Task::title.asc()).all().await
     });
     assert_eq!(ids(tasks.expect("rows")), "cba");
+}
+
+#[test]
+fn limit_and_offset_select_a_range() {
+    let mut app = app_with_three_tasks();
+    app.run(async |db| {
+        let ordered = || db.select::<Task>().order_by(Task::id.asc());
+        let second = ordered().limit(1).offset(1).all().await;
+        assert_eq!(ids(second.expect("rows")), "b");
+        let without_first = ordered().offset(1).all().await;
+        assert_eq!(ids(without_first.expect("rows")), "bc");
+    });
 }
 
 #[test]
