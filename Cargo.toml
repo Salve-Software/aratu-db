@@ -3,7 +3,7 @@ resolver = "3"
 members = ["bench", "crates/*"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.0.0-dev"
 edition = "2024"
 rust-version = "1.95"
 license = "MIT OR Apache-2.0"
@@ -32,6 +32,7 @@ unsafe_code = "forbid"
 pedantic = { level = "warn", priority = -1 }
 dbg_macro = "warn"
 todo = "warn"
+unwrap_used = "warn"
 cast_possible_truncation = "allow"
 cast_possible_wrap = "allow"
 cast_precision_loss = "allow"

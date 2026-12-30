@@ -108,7 +108,7 @@ dependencies = [
 
 [[package]]
 name = "aratu-db"
-version = "0.1.0"
+version = "0.0.0-dev"
 dependencies = [
  "aratu",
  "aratu-db-core",
@@ -120,7 +120,7 @@ dependencies = [
 
 [[package]]
 name = "aratu-db-bench"
-version = "0.1.0"
+version = "0.0.0-dev"
 dependencies = [
  "aratu",
  "aratu-db",
@@ -129,14 +129,14 @@ dependencies = [
 
 [[package]]
 name = "aratu-db-core"
-version = "0.1.0"
+version = "0.0.0-dev"
 dependencies = [
  "rusqlite",
 ]
 
 [[package]]
 name = "aratu-db-engine"
-version = "0.1.0"
+version = "0.0.0-dev"
 dependencies = [
  "aratu",
  "rusqlite",
@@ -148,7 +148,7 @@ dependencies = [
 
 [[package]]
 name = "aratu-db-macros"
-version = "0.1.0"
+version = "0.0.0-dev"
 dependencies = [
  "proc-macro2",
  "quote",
