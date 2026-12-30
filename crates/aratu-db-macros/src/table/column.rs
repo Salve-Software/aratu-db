@@ -38,6 +38,15 @@ impl<'a> Column<'a> {
         quote!(const #ident: ::aratu_db::Column<Self, #kind> = ::aratu_db::Column::new(#name);)
     }
 
+    // Its span is the type of the field, so that the compiler points there.
+    pub(super) fn reference_check(&self) -> Option<TokenStream> {
+        let kind = self.kind;
+        let parent = self.attributes.references.as_ref()?;
+        Some(quote_spanned! {kind.span()=>
+            const _: () = ::aratu_db::macros::holds_the_key_of::<#parent, #kind>();
+        })
+    }
+
     pub(super) fn schema(&self) -> TokenStream {
         let Self { name, kind, .. } = self;
         let default = self.default();
@@ -64,6 +73,15 @@ impl<'a> Column<'a> {
                 literal: || ::aratu_db::macros::literal::<#kind, _>(#default),
             })
         }
+    }
+
+    pub(super) fn relation(&self) -> Option<TokenStream> {
+        let name = &self.name;
+        let parent = self.attributes.references.as_ref()?;
+        Some(quote!(::aratu_db::macros::RelationSchema {
+            column: #name,
+            parent: <#parent as ::aratu_db::Table>::NAME,
+        }))
     }
 }
 

@@ -26,9 +26,10 @@ struct Table<'a> {
 pub(crate) fn expand(input: &DeriveInput) -> Result<TokenStream> {
     let table = Table::read(input)?;
     let constants = table.constants();
+    let checks = table.columns.iter().filter_map(Column::reference_check);
     let row = table.row();
     let implementation = table.implementation()?;
-    Ok(quote!(#constants #row #implementation))
+    Ok(quote!(#constants #(#checks)* #row #implementation))
 }
 
 impl<'a> Table<'a> {
@@ -136,13 +137,14 @@ impl<'a> Table<'a> {
         let (name, key) = (&self.name, &key.name);
         let columns = self.columns.iter().map(Column::schema);
         let indexes = index::schemas(self)?;
+        let relations = self.columns.iter().filter_map(Column::relation);
         Ok(quote! {
             ::aratu_db::macros::TableSchema {
                 name: #name,
                 primary_key: #key,
                 columns: &[#(#columns),*],
                 indexes: &[#(#indexes),*],
-                relations: &[],
+                relations: &[#(#relations),*],
                 can_recreate: false,
             }
         })

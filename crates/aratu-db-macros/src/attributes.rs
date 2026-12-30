@@ -2,10 +2,13 @@
 
 use syn::meta::ParseNestedMeta;
 use syn::punctuated::Punctuated;
-use syn::{Data, DeriveInput, Error, Expr, Field, Fields, Ident, LitStr, Result, Token, bracketed};
+use syn::{
+    Data, DeriveInput, Error, Expr, Field, Fields, Ident, LitStr, Result, Token, Type, bracketed,
+};
 
 const UNKNOWN_IN_TABLE: &str = "expected `name`, `index = […]` or `unique = […]`";
-const UNKNOWN_IN_COLUMN: &str = "expected `primary_key`, `unique`, `index` or `default`";
+const UNKNOWN_IN_COLUMN: &str =
+    "expected `primary_key`, `unique`, `index`, `default` or `references`";
 
 #[derive(Default)]
 pub(crate) struct TableAttributes {
@@ -24,6 +27,7 @@ pub(crate) struct ColumnAttributes {
     pub(crate) is_unique: bool,
     pub(crate) is_indexed: bool,
     pub(crate) default: Option<Expr>,
+    pub(crate) references: Option<Type>,
 }
 
 impl TableAttributes {
@@ -91,6 +95,8 @@ impl ColumnAttributes {
             self.is_indexed = true;
         } else if meta.path.is_ident("default") {
             self.default = Some(meta.value()?.parse()?);
+        } else if meta.path.is_ident("references") {
+            self.references = Some(meta.value()?.parse()?);
         } else {
             return Err(meta.error(UNKNOWN_IN_COLUMN));
         }
