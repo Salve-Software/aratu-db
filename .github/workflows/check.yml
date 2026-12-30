@@ -1,0 +1,90 @@
+name: Check
+
+# For each pull request, and for `develop` after it: two changes that are fine alone may not be so together. A version is
+# checked by the same jobs, which release.yml calls.
+on:
+  pull_request:
+    branches: [develop, main, "release/**"]
+  push:
+    branches: [develop]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# The oldest Rust that is supported. The lints of a newer one are taken in together with it.
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_TERM_COLOR: always
+  RUSTUP_TOOLCHAIN: 1.95.0
+
+jobs:
+  part:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Source, lints and documentation
+            runner: ubuntu-latest
+            parts: source lint docs
+          - name: Lints for Android
+            runner: ubuntu-latest
+            parts: lint-android
+            target: aarch64-linux-android
+          - name: Tests on Linux
+            runner: ubuntu-latest
+            parts: test
+          - name: Lints and tests on a Mac
+            runner: macos-latest
+            parts: lint lint-ios test test-bundled
+            target: aarch64-apple-ios-sim
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component clippy --component rustfmt
+      - if: matrix.target
+        run: rustup target add ${{ matrix.target }}
+      # A test shows texts, for which it needs a font.
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update --quiet && sudo apt-get install --yes --no-install-recommends fonts-ubuntu
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: ${{ matrix.parts }}
+          cache-on-failure: true
+      - run: sh scripts/check.sh ${{ matrix.parts }}
+
+  messages:
+    name: Messages of the commits
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    env:
+      INTO: ${{ github.base_ref }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: python3 -B scripts/check_message.py --since "origin/$INTO"
+      - run: python3 -B scripts/release.py next 2>> "$GITHUB_STEP_SUMMARY"
+
+  # The rules of `develop` and `main` ask for this one, whatever the others are called.
+  checked:
+    name: Checked
+    needs: [part, messages]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+      - run: echo "all parts are fine"
