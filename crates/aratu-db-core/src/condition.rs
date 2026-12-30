@@ -32,6 +32,7 @@ impl Comparison {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Condition<P> {
     Compare(&'static str, Comparison, P),
+    CompareTuple(Vec<&'static str>, Comparison, Vec<P>),
     Contains(&'static str, P),
     IsIn(&'static str, P),
     IsNull(&'static str),
@@ -71,6 +72,12 @@ impl<P> Condition<P> {
                 sql.push('?');
                 params.push(param);
             }
+            Self::CompareTuple(columns, comparison, values) => {
+                push_tuple(sql, &columns, push_quoted);
+                sql.push_str(comparison.operator());
+                push_tuple(sql, &columns, |sql, _| sql.push('?'));
+                params.extend(values);
+            }
             Self::Contains(column, param) => {
                 push_quoted(sql, column);
                 sql.push_str(" LIKE '%' || ? || '%' ESCAPE '\\'");
@@ -98,6 +105,17 @@ impl<P> Condition<P> {
             }
         }
     }
+}
+
+fn push_tuple(sql: &mut String, columns: &[&str], push: impl Fn(&mut String, &str)) {
+    sql.push('(');
+    for (index, column) in columns.iter().enumerate() {
+        if index > 0 {
+            sql.push_str(", ");
+        }
+        push(sql, column);
+    }
+    sql.push(')');
 }
 
 fn write_joined<P>(
@@ -150,5 +168,14 @@ mod tests {
     fn empty_lists_match_every_row_or_none() {
         assert_eq!(written(Condition::All(Vec::new())).0, "1");
         assert_eq!(written(Condition::Any(Vec::new())).0, "0");
+    }
+
+    #[test]
+    fn a_tuple_has_a_parameter_for_each_column() {
+        let tuple = Condition::CompareTuple(vec!["a", "b"], Comparison::Less, vec![1, 2]);
+        assert_eq!(
+            written(tuple),
+            ("(\"a\", \"b\") < (?, ?)".into(), vec![1, 2])
+        );
     }
 }

@@ -7,6 +7,7 @@ mod migration;
 mod query;
 mod quote;
 mod schema;
+mod seek;
 mod statement;
 
 pub use condition::{Comparison, Condition};
@@ -17,4 +18,5 @@ pub use query::{Count, Order, Query};
 pub use schema::{
     ColumnKind, ColumnSchema, DefaultValue, IndexSchema, RelationSchema, Schema, TableSchema,
 };
+pub use seek::{Position, ranges_after};
 pub use statement::{Statement, update};
