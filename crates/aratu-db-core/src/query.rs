@@ -85,7 +85,11 @@ impl<P> Query<P> {
     }
 }
 
-fn write_condition<P>(condition: Option<Condition<P>>, sql: &mut String, params: &mut Vec<P>) {
+pub(crate) fn write_condition<P>(
+    condition: Option<Condition<P>>,
+    sql: &mut String,
+    params: &mut Vec<P>,
+) {
     sql.push_str(" WHERE ");
     push_quoted(sql, DELETED_AT);
     sql.push_str(" IS NULL");

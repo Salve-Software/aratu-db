@@ -17,4 +17,4 @@ pub use query::{Count, Order, Query};
 pub use schema::{
     ColumnKind, ColumnSchema, DefaultValue, IndexSchema, RelationSchema, Schema, TableSchema,
 };
-pub use statement::Statement;
+pub use statement::{Statement, update};
