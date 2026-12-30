@@ -1,5 +1,6 @@
 //! What the thread of a database does: it runs the jobs in order, and then the live queries whose tables changed.
 
+use std::mem;
 use std::path::Path;
 use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -13,11 +14,14 @@ use crate::jobs::{Job, Migrations};
 use crate::store::{SCHEMA_TABLE, Store, TablesRead};
 
 const LONGEST_BURST: Duration = Duration::from_millis(8);
+// The UI thread may be waiting for its first rows.
+const LONGEST_BURST_WITH_A_NEW_QUERY: Duration = Duration::from_millis(1);
 
 struct Follower {
     id: u64,
     query: Arc<Mutex<dyn Run>>,
     tables: TablesRead,
+    is_due: bool,
 }
 
 impl Follower {
@@ -74,7 +78,7 @@ impl Worker {
         run(self);
         let start = Instant::now();
         while !is_alone
-            && start.elapsed() < LONGEST_BURST
+            && start.elapsed() < self.longest_burst()
             && let Ok(next) = jobs.try_recv()
         {
             (next.run)(self);
@@ -88,13 +92,23 @@ impl Worker {
         self.guards.clear();
     }
 
+    fn longest_burst(&self) -> Duration {
+        if self.followers.iter().any(|follower| follower.is_due) {
+            LONGEST_BURST_WITH_A_NEW_QUERY
+        } else {
+            LONGEST_BURST
+        }
+    }
+
     fn refresh(&mut self) {
         let changed = self.store.as_mut().map(Store::take_changed);
         let changed = changed.unwrap_or_default();
         let is_new_schema = changed.contains(SCHEMA_TABLE);
         for follower in &mut self.followers {
-            if is_new_schema || follower.tables.have_any_of(&changed) {
-                follower.run(&mut self.store, true);
+            let is_due = mem::take(&mut follower.is_due);
+            let has_changed = is_new_schema || follower.tables.have_any_of(&changed);
+            if is_due || has_changed {
+                follower.run(&mut self.store, has_changed);
             }
         }
         if !changed.is_empty() {
@@ -118,18 +132,18 @@ impl Worker {
         self.guards.push(guard);
     }
 
-    pub(crate) fn run_now(&mut self, id: u64, query: Arc<Mutex<dyn Run>>) {
+    pub(crate) fn run_soon(&mut self, id: u64, query: Arc<Mutex<dyn Run>>) {
         let mut followers = self.followers.iter_mut();
         if let Some(known) = followers.find(|follower| follower.id == id) {
-            return known.run(&mut self.store, false);
+            known.is_due = true;
+            return;
         }
-        let mut new = Follower {
+        self.followers.push(Follower {
             id,
             query,
             tables: TablesRead::default(),
-        };
-        new.run(&mut self.store, false);
-        self.followers.push(new);
+            is_due: true,
+        });
     }
 
     pub(crate) fn forget(&mut self, id: u64) {

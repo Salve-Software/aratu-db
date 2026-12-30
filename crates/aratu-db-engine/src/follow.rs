@@ -69,7 +69,7 @@ impl<Q: Query> Follow<Q> {
             let mut known = followed.lock().unwrap_or_else(PoisonError::into_inner);
             change(&mut known.query);
             drop(known);
-            worker.run_now(id, followed);
+            worker.run_soon(id, followed);
         });
     }
 }

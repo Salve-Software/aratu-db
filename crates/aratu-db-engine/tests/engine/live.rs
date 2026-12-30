@@ -1,5 +1,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc::channel;
 
 use aratu::{Signal, batch, effect, signal};
 use aratu_db_engine::{Error, Live};
@@ -81,6 +83,36 @@ fn a_live_query_follows_its_parameters() {
     search.set("rea".into());
     app.settle();
     assert_eq!(titles.get(), ["Bread"]);
+}
+
+#[test]
+fn only_the_last_of_several_quick_changes_is_read() {
+    static READ: AtomicUsize = AtomicUsize::new(0);
+
+    #[derive(Clone)]
+    struct Counted(i64);
+
+    impl<'de> Deserialize<'de> for Counted {
+        fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+            READ.fetch_add(1, Ordering::Relaxed);
+            i64::deserialize(from).map(Self)
+        }
+    }
+
+    let (mut app, database) = app_with_notes(&[]);
+    let wanted = signal(0);
+    let numbers: Live<Counted> = database.live("SELECT ?1", move || (wanted.get(),));
+    let (go_on, busy) = channel();
+    database.transaction(move |_| {
+        busy.recv().expect("the end of the wait");
+        Ok(())
+    });
+    (1..=100).for_each(|number| wanted.set(number));
+    go_on.send(()).expect("a thread that waits");
+    app.settle();
+    assert_eq!(numbers.with(|numbers| numbers[0].0), 100);
+    let read = READ.load(Ordering::Relaxed);
+    assert!(read < 10, "{read} numbers were read");
 }
 
 #[test]
