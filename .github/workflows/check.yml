@@ -78,6 +78,15 @@ jobs:
       - run: python3 -B scripts/check_message.py --since "origin/$INTO"
       - run: python3 -B scripts/release.py next 2>> "$GITHUB_STEP_SUMMARY"
 
+  dependencies:
+    name: Licenses and known defects
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+
   # Both versions are built and counted by the same machine.
   cost:
     name: What it costs
@@ -105,7 +114,7 @@ jobs:
   # The rules of `develop` and `main` ask for this one, whatever the others are called.
   checked:
     name: Checked
-    needs: [part, messages, cost]
+    needs: [part, messages, dependencies, cost]
     if: always()
     runs-on: ubuntu-latest
     steps:

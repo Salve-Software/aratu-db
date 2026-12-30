@@ -1,0 +1,39 @@
+# What a dependency has to fulfil, for `cargo deny check`: an app carries all of them.
+
+[graph]
+all-features = true
+targets = [
+    "aarch64-apple-ios",
+    "aarch64-linux-android",
+    "aarch64-apple-darwin",
+    "x86_64-unknown-linux-gnu",
+    "x86_64-pc-windows-msvc",
+]
+
+[licenses]
+# All of them let an app keep its code to itself. Those after the first two are of what Aratu depends on.
+allow = [
+    "Apache-2.0",
+    "MIT",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "Zlib",
+]
+confidence-threshold = 0.9
+
+[advisories]
+yanked = "deny"
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+# An app can link one SQLite, and `rusqlite` brings it.
+deny = [{ crate = "sqlite3-sys", reason = "use rusqlite" }]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-git = ["https://github.com/Salve-Software/aratu"]
