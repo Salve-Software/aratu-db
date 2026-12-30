@@ -1,13 +1,14 @@
 //! The connection to SQLite. It finds out which tables each statement reads and writes.
 
 use std::collections::{BTreeSet, HashMap};
-use std::hash::{DefaultHasher, Hash, Hasher};
+use std::hash::{BuildHasher, Hash, Hasher};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use foldhash::quality::{FixedState, FoldHasher};
 use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
 use rusqlite::types::ValueRef;
 use rusqlite::{Connection, Row, params_from_iter};
@@ -51,7 +52,7 @@ impl Tables {
 pub(crate) struct Store {
     connection: Connection,
     preparing: Arc<Mutex<Tables>>,
-    statements: HashMap<String, Rc<Tables>>,
+    statements: HashMap<String, Rc<Tables>, FixedState>,
     changed: BTreeSet<String>,
 }
 
@@ -77,7 +78,7 @@ impl Store {
         Ok(Self {
             connection,
             preparing,
-            statements: HashMap::new(),
+            statements: HashMap::default(),
             changed: BTreeSet::new(),
         })
     }
@@ -226,8 +227,13 @@ impl Transaction<'_> {
     }
 }
 
-#[derive(Default)]
-pub(crate) struct RowsHasher(DefaultHasher);
+pub(crate) struct RowsHasher(FoldHasher<'static>);
+
+impl Default for RowsHasher {
+    fn default() -> Self {
+        Self(FixedState::default().build_hasher())
+    }
+}
 
 impl RowsHasher {
     pub(crate) fn add(&mut self, row: &Row<'_>) -> Result<(), Error> {
