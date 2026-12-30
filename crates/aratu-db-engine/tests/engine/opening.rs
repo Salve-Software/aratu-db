@@ -1,0 +1,61 @@
+use aratu::{Config, Headless, text};
+use aratu_db_engine::{Database, Error, Live};
+
+use crate::app::{INSERT, NOTES, Note, app, wait};
+
+fn run() -> Result<(), aratu::Error> {
+    aratu::run(Config::default(), || {
+        let database = Database::open("notes.db", NOTES);
+        let notes: Live<Note> = database.live("SELECT * FROM notes", ());
+        let add = move || database.execute(INSERT, (notes.with(Vec::len).to_string(),));
+        text(move || format!("{} notes", notes.with(Vec::len))).on_tap(add)
+    })
+}
+
+#[test]
+fn the_rows_are_still_there_after_a_restart() {
+    let mut app = Headless::launch(run);
+    app.settle();
+    for count in 0..3 {
+        app.tap(&format!("{count} notes"));
+        app.relaunch(run);
+        app.settle();
+    }
+    assert!(app.find("3 notes").is_some());
+}
+
+#[test]
+fn only_the_new_migrations_run() {
+    let mut app = app();
+    let first = Database::open("notes.db", &NOTES[..1]);
+    wait(&mut app, first.execute(INSERT, ("Milk",))).expect("a new note");
+    let tag = "INSERT INTO tags VALUES (1, 'food')";
+    wait(&mut app, first.execute(tag, ())).expect_err("no table yet");
+    drop(first);
+
+    let second = Database::open("notes.db", NOTES);
+    wait(&mut app, second.execute(tag, ())).expect("a new tag");
+    let titles = second.query::<String>("SELECT title FROM notes", ());
+    assert_eq!(wait(&mut app, titles), Ok(vec!["Milk".to_owned()]));
+}
+
+#[test]
+fn an_older_version_of_the_app_cannot_open_a_newer_file() {
+    let mut app = app();
+    let newer = Database::open("notes.db", NOTES);
+    wait(&mut app, newer.execute(INSERT, ("Milk",))).expect("a new note");
+    drop(newer);
+    let older = Database::open("notes.db", &NOTES[..1]);
+    let answer = wait(&mut app, older.execute("SELECT 1", ()));
+    assert!(matches!(answer, Err(Error::Open(_))), "{answer:?}");
+}
+
+#[test]
+fn a_database_that_cannot_open_answers_with_the_reason() {
+    let mut app = app();
+    let database = Database::open("notes.db", &["CREATE TABLE"]);
+    let answer = wait(&mut app, database.execute("SELECT 1", ()));
+    assert!(matches!(answer, Err(Error::Open(_))), "{answer:?}");
+    let notes: Live<Note> = database.live("SELECT * FROM notes", ());
+    assert!(matches!(notes.error(), Some(Error::Open(_))));
+}

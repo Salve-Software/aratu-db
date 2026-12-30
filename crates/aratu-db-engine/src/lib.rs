@@ -8,8 +8,6 @@ mod runtime;
 #[cfg(feature = "hosted")]
 mod shared;
 mod store;
-#[cfg(test)]
-mod tests;
 mod value;
 mod worker;
 

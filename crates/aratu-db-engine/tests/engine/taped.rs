@@ -1,4 +1,4 @@
-//! An app with a database, used in real time and played again from its tape.
+//! Uses an app with a database in real time, and replays the recorded session.
 
 use std::fs;
 use std::time::Duration;
@@ -7,8 +7,7 @@ use aratu::{
     Config, Error, Input, Lived, Pointer, Replay, Signal, column, list_of, row, run, signal, spawn,
     tape_live, text,
 };
-
-use super::*;
+use aratu_db_engine::{Database, Live};
 
 const SCHEMA: &[&str] =
     &["CREATE TABLE notes (id INTEGER PRIMARY KEY, title TEXT, is_done INTEGER)"];
@@ -100,7 +99,7 @@ fn taps(seed: u64, count: u64) -> Vec<(Duration, Input)> {
 }
 
 #[test]
-fn an_app_with_a_database_is_played_as_it_was() {
+fn a_recorded_session_is_replayed_exactly() {
     let number_of = |name: &str| std::env::var(name).ok()?.parse::<u64>().ok();
     let seed = number_of("SEED").unwrap_or(3);
     let seconds = number_of("SECONDS").unwrap_or(2);
