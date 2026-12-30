@@ -1,7 +1,9 @@
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::channel;
+use std::thread::{self, ThreadId};
 
 use aratu::{Signal, batch, effect, signal};
 use aratu_db_engine::{Error, Live};
@@ -214,7 +216,8 @@ fn a_panic_while_reading_a_row_does_not_stop_the_database() {
 
 #[test]
 fn the_ui_thread_does_not_free_the_rows_of_a_long_list() {
-    thread_local!(static FREED_HERE: Cell<usize> = const { Cell::new(0) });
+    static UI_THREAD: OnceLock<ThreadId> = OnceLock::new();
+    static FREED_THERE: AtomicUsize = AtomicUsize::new(0);
 
     #[derive(Clone, Deserialize)]
     #[expect(dead_code, reason = "only the memory of a row matters")]
@@ -222,10 +225,15 @@ fn the_ui_thread_does_not_free_the_rows_of_a_long_list() {
 
     impl Drop for Title {
         fn drop(&mut self) {
-            FREED_HERE.set(FREED_HERE.get() + 1);
+            if UI_THREAD.get() == Some(&thread::current().id()) {
+                FREED_THERE.fetch_add(1, Ordering::Relaxed);
+            }
         }
     }
 
+    UI_THREAD
+        .set(thread::current().id())
+        .expect("a test that runs once");
     let (mut app, database) = app_with_notes(&[]);
     let titles: Vec<String> = (0..500).map(|number| format!("\"{number}\"")).collect();
     let insert = "INSERT INTO notes (title) SELECT value FROM json_each(?1)";
@@ -236,7 +244,7 @@ fn the_ui_thread_does_not_free_the_rows_of_a_long_list() {
     database.execute("UPDATE notes SET title = 'Milk' WHERE id = 1", ());
     app.settle();
     assert_eq!(notes.with(Vec::len), 500);
-    assert_eq!(FREED_HERE.get(), 0);
+    assert_eq!(FREED_THERE.load(Ordering::Relaxed), 0);
 }
 
 #[test]
