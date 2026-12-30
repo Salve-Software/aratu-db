@@ -40,6 +40,28 @@ fn only_the_new_migrations_run() {
 }
 
 #[test]
+fn a_migration_can_create_a_parent_table_again() {
+    const RECREATED: &str = "CREATE TABLE copy AS SELECT * FROM notes;
+        DROP TABLE notes;
+        CREATE TABLE notes (id INTEGER PRIMARY KEY, title TEXT NOT NULL, done INTEGER);
+        INSERT INTO notes SELECT * FROM copy;
+        DROP TABLE copy;";
+    const MIGRATIONS: &[&str] = &[NOTES[0], NOTES[1], RECREATED];
+    let mut app = app();
+    let first = Database::open("notes.db", NOTES);
+    wait(&mut app, first.execute(INSERT, ("Milk",))).expect("a new note");
+    let tag = first.execute("INSERT INTO tags VALUES (1, 'food')", ());
+    wait(&mut app, tag).expect("a new tag");
+    drop(first);
+
+    let second = Database::open("notes.db", MIGRATIONS);
+    let tags = second.query::<String>("SELECT name FROM tags", ());
+    assert_eq!(wait(&mut app, tags), Ok(vec!["food".to_owned()]));
+    let orphan = second.execute("INSERT INTO tags VALUES (7, 'food')", ());
+    assert!(matches!(wait(&mut app, orphan), Err(Error::Constraint(_))));
+}
+
+#[test]
 fn an_older_version_of_the_app_cannot_open_a_newer_file() {
     let mut app = app();
     let newer = Database::open("notes.db", NOTES);

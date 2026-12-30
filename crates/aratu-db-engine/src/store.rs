@@ -63,6 +63,7 @@ impl Store {
         connection.set_prepared_statement_cache_capacity(MAX_STATEMENTS);
         connection.pragma_update_and_check(None, "journal_mode", "WAL", |_| Ok(()))?;
         connection.pragma_update(None, "synchronous", "NORMAL")?;
+        connection.pragma_update(None, "foreign_keys", false)?;
         migrate(&mut connection, migrations)?;
         connection.pragma_update(None, "foreign_keys", true)?;
 
@@ -172,6 +173,8 @@ impl Store {
     }
 }
 
+// Foreign keys are off meanwhile, as SQLite recommends: a table that is created again would delete the rows that refer to
+// it. They are on by default in the bundled SQLite, and off in that of Apple.
 fn migrate(connection: &mut Connection, migrations: &[&str]) -> Result<(), Error> {
     let done: i64 = connection.query_row("PRAGMA user_version", (), |row| row.get(0))?;
     let done = usize::try_from(done).unwrap_or(0);
