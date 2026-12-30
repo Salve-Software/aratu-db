@@ -35,6 +35,14 @@ fn a_table_needs_a_valid_name() {
         (r#"#[table(name = "")] struct A { KEY }"#, letters),
         (r#"#[table(name = "a b")] struct A { KEY }"#, letters),
         (r#"#[table(name = "1a")] struct A { KEY }"#, letters),
+        (
+            r#"#[table(name = "SQLite_a")] struct A { KEY }"#,
+            "are reserved",
+        ),
+        (
+            r#"#[table(name = "_aratu_db_a")] struct A { KEY }"#,
+            "are reserved",
+        ),
     ]);
 }
 
@@ -48,6 +56,20 @@ fn a_table_has_exactly_one_primary_key() {
         (
             r#"#[table(name = "a")] struct A { KEY, #[column(primary_key)] b: i64 }"#,
             "can only have one `primary_key`",
+        ),
+    ]);
+}
+
+#[test]
+fn reserved_column_names_are_refused() {
+    assert_refused(&[
+        (
+            r#"#[table(name = "a")] struct A { KEY, deleted_at: i64 }"#,
+            "every table already has it",
+        ),
+        (
+            r#"#[table(name = "a")] struct A { KEY, rowid: i64 }"#,
+            "reserved by SQLite",
         ),
     ]);
 }

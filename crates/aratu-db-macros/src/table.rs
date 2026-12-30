@@ -12,6 +12,7 @@ use crate::attributes::{ColumnAttributes, TableAttributes, named_fields};
 use column::Column;
 
 const DELETED_AT: &str = "deleted_at";
+const RESERVED_PREFIXES: [&str; 2] = ["sqlite_", "_aratu_db"];
 
 struct Table<'a> {
     input: &'a DeriveInput,
@@ -173,6 +174,12 @@ fn checked_name(name: &LitStr) -> Result<String> {
     if text.is_empty() || starts_with_digit || !text.chars().all(is_valid) {
         let message =
             "a table name can only have letters, digits and `_`, and cannot start with a digit";
+        return Err(Error::new_spanned(name, message));
+    }
+    let lowercase = text.to_lowercase();
+    let mut prefixes = RESERVED_PREFIXES.iter();
+    if let Some(prefix) = prefixes.find(|prefix| lowercase.starts_with(*prefix)) {
+        let message = format!("table names that start with `{prefix}` are reserved");
         return Err(Error::new_spanned(name, message));
     }
     Ok(text)

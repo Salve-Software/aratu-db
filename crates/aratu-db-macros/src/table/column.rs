@@ -4,7 +4,11 @@ use syn::ext::IdentExt;
 use syn::spanned::Spanned;
 use syn::{Error, Field, Ident, Result, Type};
 
+use super::DELETED_AT;
 use crate::attributes::ColumnAttributes;
+
+// SQLite resolves these names to the internal number of a row.
+const ROWID_NAMES: [&str; 3] = ["rowid", "oid", "_rowid_"];
 
 pub(super) struct Column<'a> {
     pub(super) ident: &'a Ident,
@@ -19,7 +23,7 @@ impl<'a> Column<'a> {
         let ident = ident.ok_or_else(|| Error::new_spanned(field, "a column needs a name"))?;
         Ok(Self {
             ident,
-            name: ident.unraw().to_string(),
+            name: checked_name(ident)?,
             kind: &field.ty,
             attributes: ColumnAttributes::of(field)?,
         })
@@ -44,4 +48,17 @@ impl<'a> Column<'a> {
             }
         }
     }
+}
+
+fn checked_name(ident: &Ident) -> Result<String> {
+    let name = ident.unraw().to_string();
+    if name == DELETED_AT {
+        let message = "`deleted_at` is reserved: every table already has it";
+        return Err(Error::new_spanned(ident, message));
+    }
+    if ROWID_NAMES.contains(&name.as_str()) {
+        let message = format!("`{name}` is reserved by SQLite");
+        return Err(Error::new_spanned(ident, message));
+    }
+    Ok(name)
 }
