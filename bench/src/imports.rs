@@ -23,6 +23,14 @@ enum Shown {
 
 type Work = Pin<Box<dyn Future<Output = ()>>>;
 
+const LISTS: [(&str, Shown); 5] = [
+    ("no list", Shown::Nothing),
+    ("100 rows", Shown::Rows(100)),
+    ("1,000 rows", Shown::Rows(1_000)),
+    ("10,000 rows", Shown::Rows(10_000)),
+    ("pages of 50", Shown::Pages(50)),
+];
+
 struct Import {
     name: &'static str,
     count: i64,
@@ -123,25 +131,28 @@ fn time(app: &mut Headless, db: Db, import: &Import, shown: Shown) -> (Duration,
     (time, updates.get())
 }
 
+// The lists take turns, so that other work of the computer slows all of them.
+fn compare(app: &mut Headless, db: Db, import: &Import) {
+    let mut times = LISTS.map(|_| Vec::new());
+    for _ in 0..ROUNDS {
+        for ((_, shown), times) in LISTS.iter().zip(&mut times) {
+            times.push(time(app, db, import, *shown));
+        }
+    }
+    for ((list, _), times) in LISTS.iter().zip(&mut times) {
+        times.sort_unstable();
+        let (time, updates) = times[ROUNDS / 2];
+        let milliseconds = time.as_secs_f64() * 1e3;
+        let name = format!("{}, {list}", import.name);
+        println!("{name:52} {milliseconds:9.2} ms {updates:6} updates");
+    }
+}
+
 pub(crate) fn run(app: &mut Headless) {
     let db = Db::open("imports.db", tables![Task]);
     db.insert_all(tasks());
     app.settle();
-    let lists = [
-        ("no list", Shown::Nothing),
-        ("100 rows", Shown::Rows(100)),
-        ("1,000 rows", Shown::Rows(1_000)),
-        ("10,000 rows", Shown::Rows(10_000)),
-        ("pages of 50", Shown::Pages(50)),
-    ];
-    for import in IMPORTS {
-        for (list, shown) in lists {
-            let mut times: Vec<_> = (0..ROUNDS).map(|_| time(app, db, &import, shown)).collect();
-            times.sort_unstable();
-            let (time, updates) = times[ROUNDS / 2];
-            let milliseconds = time.as_secs_f64() * 1e3;
-            let name = format!("{}, {list}", import.name);
-            println!("{name:52} {milliseconds:9.2} ms {updates:6} updates");
-        }
+    for import in &IMPORTS {
+        compare(app, db, import);
     }
 }
