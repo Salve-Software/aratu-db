@@ -133,12 +133,20 @@ impl Store {
         let has_changed = self.connection.total_changes() != before;
         let is_new_schema = tables.written.contains(SCHEMA_TABLE);
         if has_changed || is_new_schema {
-            self.changed.extend(tables.written.iter().cloned());
+            self.note_changed(&tables.written);
         }
         if is_new_schema {
             self.statements.clear();
         }
         Ok((result, has_changed))
+    }
+
+    fn note_changed(&mut self, tables: &BTreeSet<String>) {
+        for table in tables {
+            if !self.changed.contains(table) {
+                self.changed.insert(table.clone());
+            }
+        }
     }
 
     pub(crate) fn execute(&mut self, sql: &str, params: &Params) -> Result<Changes, Error> {
