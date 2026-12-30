@@ -44,14 +44,16 @@ fn fill(database: &Database) {
 fn time_opening() {
     for count in [100_i64, 1_000, 10_000] {
         let open_and_read = || {
+            let start = Instant::now();
             let database = Database::open("engine.db", NOTES);
             let read = run_there(&database, move |tx| {
                 let sql = "SELECT id, title, done FROM notes ORDER BY id LIMIT ?1";
                 tx.query::<Note>(sql, (count,))
             });
             assert_eq!(read.len(), count as usize);
+            start.elapsed()
         };
-        Samples::measure(40, open_and_read).print(&format!("open and read {count} notes"));
+        Samples::apart(40, open_and_read).print(&format!("open and read {count} notes"));
     }
 }
 

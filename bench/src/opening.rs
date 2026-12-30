@@ -1,5 +1,5 @@
 use std::sync::mpsc::channel;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use aratu::scope;
 use aratu_db::database::Database;
@@ -33,14 +33,20 @@ fn schema_with(count: usize) -> Schema {
     Schema::new(Box::leak((0..count).map(table).collect()))
 }
 
-// The scope ends with the round, so that the next one opens the file again.
-fn open_typed(name: &str, schema: Schema) {
+fn open_typed(name: &str, schema: Schema) -> Duration {
+    let start = Instant::now();
     let (scope, db) = scope(|| Db::open(name, schema));
-    await_first_query(&db.database());
+    let taken = await_first_query(start, &db.database());
     scope.dispose();
+    taken
 }
 
-fn await_first_query(database: &Database) {
+fn open_by_hand(name: &str) -> Duration {
+    let start = Instant::now();
+    await_first_query(start, &Database::open_unversioned(name))
+}
+
+fn await_first_query(start: Instant, database: &Database) -> Duration {
     let (sender, receiver) = channel();
     database.transaction(move |tx| {
         let rows = tx.query::<i64>("SELECT count(*) FROM table_0", ());
@@ -48,16 +54,16 @@ fn await_first_query(database: &Database) {
         rows
     });
     receiver.recv().expect("an answer");
+    start.elapsed()
 }
 
 pub(crate) fn run() {
     for count in [1, 25, 125] {
         let (schema, name) = (schema_with(count), format!("opening-{count}.db"));
-        let start = Instant::now();
-        open_typed(&name, schema);
-        Samples::once(start.elapsed()).print(&format!("create {count} tables (once)"));
-        let by_hand = || await_first_query(&Database::open(&name, &[]));
-        let typed = || open_typed(&name, schema);
-        Pair::measure(200, by_hand, typed).print(&format!("open {count} tables and run a query"));
+        let created = Samples::once(open_typed(&name, schema));
+        created.print(&format!("create {count} tables (once)"));
+        let by_hand = Samples::apart(60, || open_by_hand(&name));
+        let typed = Samples::apart(60, || open_typed(&name, schema));
+        Pair::new(by_hand, typed).print(&format!("open {count} tables and run a query"));
     }
 }
