@@ -142,6 +142,7 @@ impl<'a> Table<'a> {
         let columns = self.columns.iter().map(Column::schema);
         let indexes = index::schemas(self)?;
         let relations = self.columns.iter().filter_map(Column::relation);
+        let can_recreate = self.attributes.can_recreate;
         Ok(quote! {
             ::aratu_db::macros::TableSchema {
                 name: #name,
@@ -149,7 +150,7 @@ impl<'a> Table<'a> {
                 columns: &[#(#columns),*],
                 indexes: &[#(#indexes),*],
                 relations: &[#(#relations),*],
-                can_recreate: false,
+                can_recreate: #can_recreate,
             }
         })
     }

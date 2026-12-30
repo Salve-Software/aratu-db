@@ -6,7 +6,7 @@ use syn::{
     Data, DeriveInput, Error, Expr, Field, Fields, Ident, LitStr, Result, Token, Type, bracketed,
 };
 
-const UNKNOWN_IN_TABLE: &str = "expected `name`, `index = […]` or `unique = […]`";
+const UNKNOWN_IN_TABLE: &str = "expected `name`, `index = […]`, `unique = […]` or `recreate`";
 const UNKNOWN_IN_COLUMN: &str =
     "expected `primary_key`, `unique`, `index`, `default`, `references` or `updated_at`";
 
@@ -14,6 +14,7 @@ const UNKNOWN_IN_COLUMN: &str =
 pub(crate) struct TableAttributes {
     pub(crate) name: Option<LitStr>,
     pub(crate) indexes: Vec<IndexAttribute>,
+    pub(crate) can_recreate: bool,
 }
 
 pub(crate) struct IndexAttribute {
@@ -51,6 +52,8 @@ impl TableAttributes {
             self.indexes.push(IndexAttribute::read(meta, false)?);
         } else if meta.path.is_ident("unique") {
             self.indexes.push(IndexAttribute::read(meta, true)?);
+        } else if meta.path.is_ident("recreate") {
+            self.can_recreate = true;
         } else {
             return Err(meta.error(UNKNOWN_IN_TABLE));
         }
