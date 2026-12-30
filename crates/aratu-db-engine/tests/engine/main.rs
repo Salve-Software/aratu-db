@@ -6,6 +6,7 @@ mod first_rows;
 mod live;
 mod on_change;
 mod opening;
+mod pages;
 mod reload;
 mod rows;
 mod statements;
