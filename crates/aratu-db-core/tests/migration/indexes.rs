@@ -53,3 +53,44 @@ fn a_relation_gets_an_index_unless_one_starts_with_its_column() {
         ["items__title__id__index"]
     );
 }
+
+#[test]
+fn an_existing_table_gets_new_indexes_and_loses_old_ones() {
+    let database = Database::with(items_with([]));
+    assert!(database.indexes().is_empty());
+    database.migrate(items_with([index_on(&["title"])]));
+    assert_eq!(database.indexes(), ["items__title__index"]);
+    database.migrate(items_with([unique_on(&["title"])]));
+    assert_eq!(database.indexes(), ["items__title__unique"]);
+    database.migrate(items_with([]));
+    assert!(database.indexes().is_empty());
+}
+
+#[test]
+fn an_index_that_the_app_created_itself_is_kept() {
+    let database = Database::with(items_with([]));
+    database.run("CREATE INDEX own_index ON items (title, id)");
+    database.migrate(items_with([index_on(&["title"])]));
+    database.migrate(items_with([]));
+    assert_eq!(database.indexes(), ["own_index"]);
+}
+
+#[test]
+fn a_unique_index_over_duplicates_changes_nothing() {
+    let database = Database::with(ITEMS);
+    database.run("INSERT INTO items (id, title) VALUES ('a', 'Milk'), ('b', 'Milk')");
+    let unique = items_with([unique_on(&["title"])]);
+    let error = database.try_migrate(unique).expect_err("duplicates");
+    let expected = "UNIQUE constraint failed: items.title";
+    assert!(error.contains(expected), "{error}");
+    assert_eq!(database.columns(), ["id", "title", "deleted_at"]);
+}
+
+#[test]
+fn a_unique_index_ignores_deleted_rows() {
+    let database = Database::with(ITEMS);
+    database.run("INSERT INTO items (id, title) VALUES ('a', 'Milk'), ('b', 'Milk')");
+    database.run("UPDATE items SET deleted_at = 'now' WHERE id = 'b'");
+    database.migrate(items_with([unique_on(&["title"])]));
+    assert_eq!(database.indexes(), ["items__title__unique"]);
+}

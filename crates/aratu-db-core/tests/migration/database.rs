@@ -1,7 +1,8 @@
 //! A database in memory, and the declarations that the tests start from.
 
 use aratu_db_core::{
-    ColumnKind, ColumnSchema, Existing, ExistingColumn, Schema, TableSchema, plan_migration,
+    ColumnKind, ColumnSchema, Existing, ExistingColumn, ExistingObject, Schema, TableSchema,
+    plan_migration,
 };
 use rusqlite::{Connection, Row};
 
@@ -103,8 +104,16 @@ impl Database {
                 key_position: row.get(5)?,
             })
         };
+        let object = |row: &Row<'_>| {
+            Ok(ExistingObject {
+                name: row.get(0)?,
+                table: row.get(1)?,
+                sql: row.get(2)?,
+            })
+        };
         Existing {
             columns: self.all(Existing::COLUMNS, column),
+            objects: self.all(Existing::OBJECTS, object),
         }
     }
 }

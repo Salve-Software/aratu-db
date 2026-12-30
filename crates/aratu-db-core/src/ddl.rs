@@ -76,6 +76,11 @@ fn create_index(table: &TableSchema, index: &IndexSchema) -> String {
     }
 }
 
+pub(crate) fn is_managed_index(table: &str, index: &str) -> bool {
+    let has_suffix = index.ends_with(INDEX_SUFFIX) || index.ends_with(UNIQUE_SUFFIX);
+    has_suffix && index.starts_with(&index_prefix(table))
+}
+
 fn index_prefix(table: &str) -> String {
     format!("{table}__")
 }
