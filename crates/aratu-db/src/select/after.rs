@@ -5,7 +5,7 @@ use aratu_db_core::{Condition, Count, Position, Statement, ranges_after};
 use aratu_db_engine::{Error, Pending, Value};
 use serde::de::DeserializeOwned;
 
-use super::Select;
+use super::{Select, position};
 use crate::operand::with_current_values;
 use crate::{Db, Operand, Table, Transaction};
 
@@ -16,7 +16,7 @@ pub struct After<T, R, Executor> {
     ranges: Option<Vec<Condition<Operand>>>,
 }
 
-impl<T: Table, R, Executor> Select<T, R, Executor> {
+impl<T: Table, R, Executor, Extent> Select<T, R, Executor, Extent> {
     /// Reads the page after `row`, the last one of the page before, or the first page after `None`. Rows that are inserted
     /// or deleted before it do not shift the page, and a late page costs as much as an early one.
     pub fn after(mut self, row: Option<&T>) -> After<T, R, Executor> {
@@ -24,7 +24,7 @@ impl<T: Table, R, Executor> Select<T, R, Executor> {
         self.query.end_order_with(T::KEY.name);
         let ranges = row.map(|row| ranges_after(&self.position_of(row)));
         After {
-            select: self,
+            select: self.with_type(),
             ranges,
         }
     }
@@ -32,19 +32,9 @@ impl<T: Table, R, Executor> Select<T, R, Executor> {
     fn position_of(&self, row: &T) -> Vec<Position<Operand>> {
         let columns = T::SCHEMA.columns;
         let position = self.query.order.iter().filter_map(|order| {
-            let index = columns
-                .iter()
-                .position(|column| column.name == order.column)?;
-            let value = match row.value_of(index) {
-                Value::Null => None,
-                value => Some(Operand::fixed(value)),
-            };
-            Some(Position {
-                column: order.column,
-                is_descending: order.is_descending,
-                is_nullable: columns[index].is_nullable,
-                value,
-            })
+            let mut columns = columns.iter();
+            let index = columns.position(|column| column.name == order.column)?;
+            Some(position::<T, _>(order, row.value_of(index), Operand::fixed))
         });
         position.collect()
     }

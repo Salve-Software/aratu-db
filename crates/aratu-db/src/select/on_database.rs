@@ -13,7 +13,7 @@ use crate::advice::advise;
 use crate::operand::with_current_values;
 use crate::{Db, Operand, Table};
 
-impl<T: Table, R: DeserializeOwned + Send + 'static> Select<T, R, Db> {
+impl<T: Table, R: DeserializeOwned + Send + 'static, Extent> Select<T, R, Db, Extent> {
     /// Returns the rows as a signal, which `list_of` accepts. It follows the table and the signals of the query until its
     /// scope ends.
     pub fn live(self) -> Live<R> {
