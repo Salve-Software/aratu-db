@@ -70,6 +70,13 @@ class Release(unittest.TestCase):
         commit("fix(db): keep the rows")
         self.assertEqual(self.next(is_beta=True), "0.1.0-beta.2")
 
+    def test_nothing_comes_out_while_a_commit_of_aratu_is_named(self):
+        pathlib.Path("Cargo.toml").write_text(MANIFEST.replace('tag = "v0.1.2"', 'rev = "4a38121c"'))
+        self.assertEqual(self.next(), "None")
+        self.assertEqual(self.next(is_beta=True), "None")
+        with self.assertRaises(SystemExit):
+            release.branch()
+
     def test_a_branch_has_the_name_of_its_version(self):
         self.assertEqual(release.branch(), "release/v0.1.0")
         with self.assertRaises(SystemExit):
