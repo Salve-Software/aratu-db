@@ -78,10 +78,34 @@ jobs:
       - run: python3 -B scripts/check_message.py --since "origin/$INTO"
       - run: python3 -B scripts/release.py next 2>> "$GITHUB_STEP_SUMMARY"
 
+  # Both versions are built and counted by the same machine.
+  cost:
+    name: What it costs
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      INTO: ${{ github.base_ref }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      - run: sudo apt-get update --quiet && sudo apt-get install --yes --no-install-recommends valgrind fonts-ubuntu
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: cost
+          workspaces: . -> target/cost/build
+          cache-on-failure: true
+      - shell: bash
+        run: python3 -B scripts/cost.py "origin/$INTO" | tee -a "$GITHUB_STEP_SUMMARY"
+
   # The rules of `develop` and `main` ask for this one, whatever the others are called.
   checked:
     name: Checked
-    needs: [part, messages]
+    needs: [part, messages, cost]
     if: always()
     runs-on: ubuntu-latest
     steps:
