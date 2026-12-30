@@ -4,16 +4,7 @@ use rusqlite::Connection;
 
 use crate::Error;
 
-// Foreign keys are off meanwhile, as SQLite recommends: a table that is created again would delete the rows that refer to
-// it.
 pub(crate) fn run(connection: &mut Connection, migrations: &[&str]) -> Result<bool, Error> {
-    connection.pragma_update(None, "foreign_keys", false)?;
-    let result = run_missing(connection, migrations);
-    connection.pragma_update(None, "foreign_keys", true)?;
-    result
-}
-
-fn run_missing(connection: &mut Connection, migrations: &[&str]) -> Result<bool, Error> {
     let done: i64 = connection.query_row("PRAGMA user_version", (), |row| row.get(0))?;
     let done = usize::try_from(done).unwrap_or(0);
     if done > migrations.len() {

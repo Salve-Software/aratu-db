@@ -29,7 +29,7 @@ impl Jobs {
     }
 }
 
-pub(crate) fn start(path: &Path, migrations: &'static [&'static str]) -> Jobs {
+pub(crate) fn start(path: &Path, migrations: Migrations) -> Jobs {
     let (sender, received) = channel();
     let thread = thread::Builder::new().name("aratu-database".into());
     let path = path.to_owned();
@@ -38,6 +38,7 @@ pub(crate) fn start(path: &Path, migrations: &'static [&'static str]) -> Jobs {
     Jobs(sender)
 }
 
+pub(crate) type Migrations = Option<&'static [&'static str]>;
 pub(crate) type HashOfRowsSent = Option<u64>;
 type Run = Box<dyn FnMut(Result<&mut Store, Error>, &mut HashOfRowsSent) + Send>;
 
@@ -82,8 +83,14 @@ pub(crate) struct Worker {
 }
 
 impl Worker {
-    fn open(path: &Path, migrations: &[&str]) -> Self {
-        let store = Store::open(path, migrations);
+    fn open(path: &Path, migrations: Migrations) -> Self {
+        let store = Store::open(path).and_then(|mut store| {
+            if let Some(migrations) = migrations {
+                store.migrate(migrations)?;
+            }
+            store.take_changed();
+            Ok(store)
+        });
         Self {
             store: store.map_err(cannot_open),
             live: Vec::new(),
@@ -93,8 +100,9 @@ impl Worker {
         }
     }
 
-    pub(crate) fn migrate(&mut self, migrations: &[&str]) {
-        if let Ok(store) = &mut self.store
+    pub(crate) fn migrate(&mut self, migrations: Migrations) {
+        if let Some(migrations) = migrations
+            && let Ok(store) = &mut self.store
             && let Err(error) = store.migrate(migrations)
         {
             self.store = Err(cannot_open(error));

@@ -8,7 +8,7 @@ use serde::de::DeserializeOwned;
 use crate::live::LiveParams;
 use crate::open_files::{self, File};
 use crate::store::{Changes, Store, Transaction};
-use crate::worker::{self, Job, Jobs, Worker};
+use crate::worker::{self, Job, Jobs, Migrations, Worker};
 use crate::{Error, Live, Params, Pending, live, runtime};
 
 /// A SQLite database. Its clones share one connection, which closes with the last of them.
@@ -21,6 +21,16 @@ impl Database {
     /// Opens or creates the file with this name in the data directory of the app. Each migration runs once, in order: a new
     /// version of the app adds its own at the end. A file that is already open gives the same database.
     pub fn open(name: &str, migrations: &'static [&'static str]) -> Self {
+        Self::open_with(name, Some(migrations))
+    }
+
+    /// Opens or creates a file like `open`, and leaves its tables as they are, whatever migrations it had. This is for a
+    /// layer that calls `migrate`.
+    pub fn open_unversioned(name: &str) -> Self {
+        Self::open_with(name, None)
+    }
+
+    fn open_with(name: &str, migrations: Migrations) -> Self {
         let path = data_directory().join(name);
         match open_files::open(path, |path| worker::start(path, migrations)) {
             File::New(jobs) => Self { jobs },
@@ -55,6 +65,15 @@ impl Database {
         statements: impl FnOnce(&mut Transaction<'_>) -> Result<T, Error> + Send + 'static,
     ) -> Pending<T> {
         self.run(move |store| store.transaction(statements))
+    }
+
+    /// Runs statements that change tables, as `transaction` does and without foreign keys. A table that is created again
+    /// then keeps the rows that refer to it.
+    pub fn migrate<T: Send + 'static>(
+        &self,
+        statements: impl FnOnce(&mut Transaction<'_>) -> Result<T, Error> + Send + 'static,
+    ) -> Pending<T> {
+        self.run(move |store| store.without_foreign_keys(|store| store.transaction(statements)))
     }
 
     /// Returns the rows of a query, which follow the changes made through this database until the scope

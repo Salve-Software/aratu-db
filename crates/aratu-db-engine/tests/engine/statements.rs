@@ -43,6 +43,31 @@ fn a_failed_transaction_changes_nothing() {
 }
 
 #[test]
+fn migrate_keeps_the_rows_that_refer_to_a_dropped_table() {
+    let (mut app, database) = app_with_notes(&["Milk"]);
+    let tags: Live<String> = database.live("SELECT name FROM tags", ());
+    let tag = database.execute("INSERT INTO tags VALUES (1, 'food')", ());
+    wait(&mut app, tag).expect("a new tag");
+    let migrated = database.migrate(|notes| {
+        notes.execute("CREATE TABLE copy AS SELECT * FROM notes", ())?;
+        notes.execute("DROP TABLE notes", ())?;
+        notes.execute("ALTER TABLE copy RENAME TO notes", ())
+    });
+    wait(&mut app, migrated).expect("a new table");
+    assert_eq!(tags.get(), ["food"]);
+}
+
+#[test]
+fn foreign_keys_are_on_again_after_a_failed_migration() {
+    let (mut app, database) = app_with_notes(&[]);
+    let failed = database.migrate::<()>(|_| Err(Error::Cancelled("stop".into())));
+    wait(&mut app, failed).expect_err("the reason");
+    let orphan = database.execute("INSERT INTO tags VALUES (7, 'food')", ());
+    let refused = wait(&mut app, orphan);
+    assert!(matches!(refused, Err(Error::Constraint(_))), "{refused:?}");
+}
+
+#[test]
 fn a_panic_undoes_its_transaction_and_the_database_goes_on() {
     let (mut app, database) = app_with_notes(&[]);
     let notes: Live<Note> = database.live("SELECT * FROM notes", ());

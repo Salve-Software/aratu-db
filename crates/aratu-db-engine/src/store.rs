@@ -56,13 +56,13 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Store {
-    pub(crate) fn open(path: &Path, migrations: &[&str]) -> Result<Self, Error> {
+    pub(crate) fn open(path: &Path) -> Result<Self, Error> {
         let mut connection = Connection::open(path)?;
         connection.busy_timeout(BUSY_TIMEOUT)?;
         connection.set_prepared_statement_cache_capacity(MAX_STATEMENTS);
         connection.pragma_update_and_check(None, "journal_mode", "WAL", |_| Ok(()))?;
         connection.pragma_update(None, "synchronous", "NORMAL")?;
-        migrations::run(&mut connection, migrations)?;
+        connection.pragma_update(None, "foreign_keys", true)?;
 
         let preparing = Arc::new(Mutex::new(Tables::default()));
         let tables = Arc::clone(&preparing);
@@ -79,11 +79,24 @@ impl Store {
     }
 
     pub(crate) fn migrate(&mut self, migrations: &[&str]) -> Result<(), Error> {
-        if migrations::run(&mut self.connection, migrations)? {
-            self.statements.clear();
-            self.changed.insert(SCHEMA_TABLE.to_owned());
-        }
-        Ok(())
+        self.without_foreign_keys(|store| {
+            if migrations::run(&mut store.connection, migrations)? {
+                store.statements.clear();
+                store.changed.insert(SCHEMA_TABLE.to_owned());
+            }
+            Ok(())
+        })
+    }
+
+    // SQLite recommends it for changes of tables. To drop one deletes its rows first, and with them those that refer to it.
+    pub(crate) fn without_foreign_keys<R>(
+        &mut self,
+        run: impl FnOnce(&mut Self) -> Result<R, Error>,
+    ) -> Result<R, Error> {
+        self.connection.pragma_update(None, "foreign_keys", false)?;
+        let result = run(self);
+        self.connection.pragma_update(None, "foreign_keys", true)?;
+        result
     }
 
     fn tables_of(&mut self, sql: &str) -> Result<Rc<Tables>, Error> {

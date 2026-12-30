@@ -85,6 +85,21 @@ fn a_migration_can_create_a_parent_table_again() {
 }
 
 #[test]
+fn an_unversioned_database_opens_a_file_with_migrations() {
+    let mut app = app();
+    let versioned = Database::open("notes.db", NOTES);
+    wait(&mut app, versioned.execute(INSERT, ("Milk",))).expect("a new note");
+    drop(versioned);
+    let unversioned = Database::open_unversioned("notes.db");
+    let titles = unversioned.query::<String>("SELECT title FROM notes", ());
+    assert_eq!(wait(&mut app, titles), Ok(vec!["Milk".to_owned()]));
+    drop(unversioned);
+    let versioned = Database::open("notes.db", NOTES);
+    let version = versioned.query::<i64>("PRAGMA user_version", ());
+    assert_eq!(wait(&mut app, version), Ok(vec![2]));
+}
+
+#[test]
 fn an_older_version_of_the_app_cannot_open_a_newer_file() {
     let mut app = app();
     let newer = Database::open("notes.db", NOTES);
