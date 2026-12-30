@@ -1,4 +1,4 @@
-//! Waits a moment for the first rows of a live query, so that they are there when it is first drawn.
+//! Waits a moment for the first rows of a live query, so that they are in the first frame.
 
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -7,9 +7,8 @@ use aratu::Headless;
 
 use crate::runtime;
 
-// About a frame.
 const LONGEST_WAIT: Duration = Duration::from_millis(12);
-// Until the first frame the user sees the launch screen of the system.
+// The user still sees the launch screen of the system then.
 const LONGEST_WAIT_AT_LAUNCH: Duration = Duration::from_millis(100);
 const LONGEST_WAIT_IN_TESTS: Duration = Duration::from_secs(1);
 const LONGEST_WAIT_AS_IT_IS_PLAYED: Duration = Duration::from_secs(20);

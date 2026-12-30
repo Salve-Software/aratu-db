@@ -1,4 +1,4 @@
-//! The thread of a database: the statements in their order, and the live queries that follow them.
+//! What the thread of a database does: it runs the jobs in order, and then the live queries whose tables changed.
 
 use std::collections::BTreeSet;
 use std::mem;
@@ -138,7 +138,7 @@ impl Worker {
         self.listeners.push(listener);
     }
 
-    // After the live queries, so that who waits for a change finds them up to date.
+    // The live queries run first, so that they are up to date when a write is answered.
     pub(crate) fn answer_later(&mut self, answer: impl FnOnce() + 'static) {
         self.answers.push(Box::new(answer));
     }

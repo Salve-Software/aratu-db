@@ -1,10 +1,10 @@
-//! Values of columns and parameters.
+//! The values of columns and parameters.
 
 use aratu::{Date, Moment, Time};
 use rusqlite::ToSql;
 use rusqlite::types::{Assign, ValueRef};
 
-/// A value in the database.
+/// A value of a column or a parameter.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub enum Value {
     #[default]
@@ -39,7 +39,7 @@ macro_rules! from_large_integers {
 
 from_large_integers!(u64, usize);
 
-macro_rules! from_what_is_kept_as_text {
+macro_rules! from_displayed {
     ($($kind:ty),*) => {
         $(impl From<$kind> for Value {
             fn from(value: $kind) -> Self {
@@ -49,7 +49,7 @@ macro_rules! from_what_is_kept_as_text {
     };
 }
 
-from_what_is_kept_as_text!(&String, Date, Time, Moment);
+from_displayed!(&String, Date, Time, Moment);
 
 impl From<f32> for Value {
     fn from(number: f32) -> Self {
@@ -100,7 +100,7 @@ impl ToSql for Value {
     }
 }
 
-/// The values for `?1`, `?2` and so on: a tuple, an array, a `Vec`, or `()` for none.
+/// The parameters of a statement, for `?1`, `?2` and so on: a tuple, an array, a `Vec`, or `()` for none.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Params(pub(crate) Vec<Value>);
 
@@ -151,7 +151,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parameters_are_a_tuple_or_a_list() {
+    fn tuples_arrays_and_lists_are_parameters() {
         let expected = Params(vec!["Milk".into(), true.into(), Value::Null]);
         assert_eq!(Params::from(("Milk", true, None::<i64>)), expected);
         assert_eq!(Params::from([1, 2]), Params::from(vec![1_i64, 2]));
@@ -159,12 +159,16 @@ mod tests {
     }
 
     #[test]
-    fn days_and_times_go_in_a_column_as_text_and_counts_as_numbers() {
+    fn dates_are_stored_as_text() {
         let (day, time) = (Date::new(2026, 3, 9), Time::new(7, 30));
         let sent = Moment::from_unix_seconds(0);
         let expected = ["2026-03-09", "07:30", "1970-01-01T00:00:00.000Z"].map(Value::from);
         assert_eq!(Params::from((day, time, sent)).0, expected);
-        let count = vec!["one"].len();
-        assert_eq!(Params::from((count, u64::MAX)), Params::from([1, i64::MAX]));
+    }
+
+    #[test]
+    fn large_numbers_stop_at_the_largest_integer() {
+        assert_eq!(Value::from(1_usize), Value::Integer(1));
+        assert_eq!(Value::from(u64::MAX), Value::Integer(i64::MAX));
     }
 }

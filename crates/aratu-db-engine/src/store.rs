@@ -1,4 +1,4 @@
-//! The connection, and the tables that each statement reads and writes.
+//! The connection to SQLite. It finds out which tables each statement reads and writes.
 
 use std::collections::{BTreeSet, HashMap};
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -19,7 +19,7 @@ const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_STATEMENTS: usize = 256;
 const SCHEMA_TABLE: &str = "sqlite_master";
 
-/// What a statement changed.
+/// The changes of a statement.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Changes {
     pub rows: usize,
@@ -88,7 +88,7 @@ impl Store {
         })
     }
 
-    // SQLite recommends it for changes of tables. To drop one deletes its rows first, and with them those that refer to it.
+    // SQLite recommends this to change tables: `DROP TABLE` deletes the rows first, and with them those that refer to them.
     pub(crate) fn without_foreign_keys<R>(
         &mut self,
         run: impl FnOnce(&mut Self) -> Result<R, Error>,
@@ -191,7 +191,7 @@ impl Store {
     }
 }
 
-/// Statements that all happen, or none of them.
+/// Statements that are applied together or not at all.
 pub struct Transaction<'a>(&'a mut Store);
 
 impl Transaction<'_> {
@@ -200,7 +200,7 @@ impl Transaction<'_> {
         self.0.execute(sql, &params.into())
     }
 
-    /// Returns the rows of a query.
+    /// Runs a query and returns its rows.
     pub fn query<T: DeserializeOwned>(
         &mut self,
         sql: &str,

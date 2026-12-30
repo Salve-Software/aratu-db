@@ -1,4 +1,4 @@
-//! Queries whose rows follow the changes of the tables.
+//! Queries that run again when their tables change.
 
 use std::fmt;
 use std::ops::Deref;
@@ -17,8 +17,7 @@ use crate::store::{RowsHasher, Store};
 use crate::worker::{HashOfRowsSent, LiveQuery};
 use crate::{Database, Error, Params, runtime};
 
-/// Lets each live query of a headless app begin with no rows, for tests, and get them a moment later. On
-/// a phone that happens when the disk is slow.
+/// Lets every live query of a test start without rows and get them a moment later, as on a phone with a slow disk.
 pub fn delay_first_rows() {
     runtime::set_slow_disk(true);
 }
@@ -51,8 +50,8 @@ enum Progress {
     Failed(Error),
 }
 
-/// The rows of a query, which `list_of` and `each` take: a signal, so `get` and `with` read them. It also
-/// tells apart that there are none, that they are on their way, and that they cannot be read.
+/// The rows of a query, as a signal that `list_of` accepts. It also tells whether they are loading, empty or cannot be
+/// read.
 pub struct Live<T: 'static> {
     rows: Signal<Vec<T>>,
     progress: Signal<Progress>,
@@ -66,21 +65,20 @@ impl<T> Live<T> {
         }
     }
 
-    /// Returns whether the query was read and has no rows, for a page to say that there is nothing yet.
-    /// While the rows are on their way it is not known, so it is `false`. Reactive.
+    /// Returns whether the query has no rows, for a screen that says so. It is `false` while they are loading. Reactive.
     pub fn is_empty(self) -> bool {
         let is_read = self.progress.with(|progress| *progress == Progress::Read);
         is_read && self.rows.with(Vec::is_empty)
     }
 
-    /// Returns whether the first rows are still on their way. On most phones they are there in the first
-    /// frame, and later when the disk is slow. Reactive.
+    /// Returns whether the first rows are still loading. They usually are in the first frame, unless the disk is slow.
+    /// Reactive.
     pub fn is_loading(self) -> bool {
         self.progress
             .with(|progress| *progress == Progress::Loading)
     }
 
-    /// Returns why the rows could not be read the last time. Those from before are still there. Reactive.
+    /// Returns why the last read failed. The rows from before stay. Reactive.
     pub fn error(self) -> Option<Error> {
         self.progress.with(|progress| match progress {
             Progress::Failed(error) => Some(error.clone()),

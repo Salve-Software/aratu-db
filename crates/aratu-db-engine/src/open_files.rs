@@ -1,5 +1,5 @@
-//! The files that are open in this process. A file that is opened again gives the same database, so that the live queries
-//! of each part of an app follow the writes of all others.
+//! The files that are open in this process. Opening one again returns the same database, so that every live query follows
+//! every write.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

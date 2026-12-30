@@ -1,4 +1,4 @@
-//! The queue of a database, and the thread that works through it.
+//! The queue of a database, and the thread that runs its jobs.
 
 use std::path::Path;
 use std::sync::mpsc::{Sender, channel};
@@ -47,8 +47,8 @@ impl Jobs {
     }
 }
 
-// After a reload the old copy of SQLite would take itself for the last user of the file. It would delete the `-wal` that
-// the new copy writes to, and all of that would be lost.
+// After a reload, the old copy of SQLite does not know of the new one. As the last user of the file it would delete the
+// `-wal` that the new copy writes to, and those writes would be lost.
 impl Drop for Jobs {
     fn drop(&mut self) {
         if IS_SQLITE_IN_THE_APP && self.code_version != runtime::code_version() {

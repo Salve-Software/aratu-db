@@ -43,14 +43,14 @@ impl Database {
         }
     }
 
-    /// Runs a statement that returns no rows. It runs even if the result is not awaited.
+    /// Runs a statement that returns no rows, even if the result is not awaited.
     pub fn execute(&self, sql: impl Into<String>, params: impl Into<Params>) -> Pending<Changes> {
         let (sql, params) = (sql.into(), params.into());
         self.run(move |store| store.execute(&sql, &params))
     }
 
-    /// Returns the rows of a query. A struct takes the columns by name and a tuple by position, and
-    /// a list or a struct inside of them is read from JSON.
+    /// Runs a query. A struct takes the columns by name, and a tuple by position. A list or a struct in a column is read from
+    /// JSON.
     pub fn query<T: DeserializeOwned + Send + 'static>(
         &self,
         sql: impl Into<String>,
@@ -68,8 +68,8 @@ impl Database {
         self.run(move |store| store.transaction(statements))
     }
 
-    /// Runs statements that change tables, as `transaction` does and without foreign keys. A table that is created again
-    /// then keeps the rows that refer to it.
+    /// Runs statements that change tables, in a transaction without foreign keys. To drop a table does not delete the rows
+    /// that refer to it then.
     pub fn migrate<T: Send + 'static>(
         &self,
         statements: impl FnOnce(&mut Transaction<'_>) -> Result<T, Error> + Send + 'static,
@@ -77,8 +77,8 @@ impl Database {
         self.run(move |store| store.without_foreign_keys(|store| store.transaction(statements)))
     }
 
-    /// Returns the rows of a query, which follow the changes made through this database until the scope
-    /// ends. The parameters can be a closure that reads signals.
+    /// Returns the rows of a query as a signal. It follows the tables that the query reads until its scope ends. The
+    /// parameters can be a closure that reads signals.
     pub fn live<T: DeserializeOwned + Send + 'static, Kind>(
         &self,
         sql: &str,
@@ -88,8 +88,8 @@ impl Database {
         live::live(self, move || (Arc::clone(&sql), params()))
     }
 
-    /// Returns the rows as `live` does, for a statement that changes too, as by the order that the user chose. The
-    /// closure reads signals, and returns it with its parameters. The rows stay until the new ones are there.
+    /// Returns rows like `live`, for a statement that changes too, such as an order that the user chooses. The closure reads
+    /// signals and returns the SQL with its parameters. The old rows stay until the new ones are read.
     pub fn live_with<T, Sql, P>(&self, statement: impl Fn() -> (Sql, P) + 'static) -> Live<T>
     where
         T: DeserializeOwned + Send + 'static,
@@ -102,8 +102,8 @@ impl Database {
         })
     }
 
-    /// Calls `handler` with the names of the tables that were written through this database, once for a burst of
-    /// writes, until its scope ends. A `live` query needs none of this.
+    /// Calls `handler` with the names of the tables that were written, once for a burst of writes, until its scope ends. The
+    /// live queries are up to date by then.
     pub fn on_change<R: Ignorable>(&self, mut handler: impl FnMut(&[String]) -> R + 'static) {
         let listener = listen(move |tables: Vec<String>| {
             handler(&tables);
@@ -124,7 +124,7 @@ impl Database {
             let result = result.unwrap_or(Err(Error::Panicked));
             worker.answer_later(move || {
                 if let Some(error) = result.as_ref().err().filter(|_| !sender.is_awaited()) {
-                    eprintln!("the database refused a change: {error}");
+                    eprintln!("a write to the database failed: {error}");
                 }
                 sender.send(result);
             });

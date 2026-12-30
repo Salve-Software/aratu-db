@@ -1,4 +1,4 @@
-//! Runs the migrations that a file does not have yet. `user_version` has their number.
+//! Runs the migrations that a file does not have yet. Its `user_version` counts those that ran.
 
 use rusqlite::Connection;
 

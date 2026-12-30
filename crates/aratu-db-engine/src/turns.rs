@@ -1,7 +1,7 @@
 //! Lets the two copies of SQLite of a reloaded app use one file.
 //!
-//! `aratu run` loads the new version of an app beside the old one. Each brings its own SQLite, and the locks of SQLite do
-//! not work inside of one process: both would write at once and damage the file. Here they take turns with another lock.
+//! `aratu run` loads the new version of an app beside the old one, and each has its own SQLite. The locks of SQLite do not
+//! work between two copies in one process, so both would write at once and damage the file. They take turns here.
 
 use std::fs::File;
 use std::io;

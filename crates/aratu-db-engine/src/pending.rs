@@ -6,8 +6,7 @@ use aratu::{MayBeIgnored, Reply};
 
 use crate::Error;
 
-/// The result of a statement, for who awaits it. A handler may end with it: the statement runs all the
-/// same.
+/// The result of a statement, to be awaited. The statement runs even if it is dropped.
 #[derive(Debug)]
 pub struct Pending<T>(Reply<Result<T, Error>>);
 

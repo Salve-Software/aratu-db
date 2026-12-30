@@ -1,4 +1,4 @@
-//! Reads the rows of a result into the types of the app.
+//! Reads a row into a type of the app, with `serde`.
 
 use rusqlite::Row;
 use rusqlite::types::ValueRef;
@@ -12,7 +12,6 @@ use serde::forward_to_deserialize_any;
 
 use crate::Error;
 
-// A struct takes the columns by name, a tuple by position, and any other type the first one.
 pub(crate) fn read<T: DeserializeOwned>(row: &Row<'_>) -> Result<T, Error> {
     T::deserialize(RowReader { row })
 }

@@ -1,6 +1,6 @@
 use rusqlite::ErrorCode;
 
-/// Why the database refused something.
+/// Why a statement failed.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum Error {
     #[error("cannot open the database: {0}")]
@@ -13,7 +13,7 @@ pub enum Error {
     Row(String),
     #[error("{0}")]
     Cancelled(String),
-    #[error("what was run on the thread of the database panicked")]
+    #[error("the code that ran on the thread of the database panicked")]
     Panicked,
     #[error("the database is closed")]
     Closed,
