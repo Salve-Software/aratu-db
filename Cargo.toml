@@ -44,6 +44,7 @@ must_use_candidate = "allow"
 needless_pass_by_value = "allow"
 return_self_not_must_use = "allow"
 struct_excessive_bools = "allow"
+unreadable_literal = "allow"
 
 # What `aratu new` writes for the release of an app, so that the measurements are those of an app.
 [profile.release]
