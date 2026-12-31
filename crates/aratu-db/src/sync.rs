@@ -2,6 +2,8 @@
 
 pub(crate) mod account;
 pub(crate) mod adapter;
+#[cfg(feature = "background")]
+pub(crate) mod background;
 pub(crate) mod discarded;
 pub(crate) mod on_database;
 #[cfg(doctest)]

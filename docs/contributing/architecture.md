@@ -54,4 +54,4 @@ app → aratu-db → aratu-db-sync → aratu-db-engine → aratu, SQLite
 
 - An app depends on `aratu-db` alone. Names of other crates do not appear in its code.
 - What can be checked by the compiler is checked by the compiler, with a message that says what to write instead.
-- An app does not pay for what it does not use: `sync` is a feature, which is off.
+- An app does not pay for what it does not use: `sync` and `background` are features, which are off.

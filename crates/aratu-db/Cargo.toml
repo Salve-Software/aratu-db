@@ -11,6 +11,8 @@ publish.workspace = true
 [features]
 # Sends what the app wrote to a server, and fetches what changed there.
 sync = ["dep:aratu-db-sync"]
+# Does that while the app is closed too, when the system wakes it.
+background = ["sync", "aratu/refresh"]
 
 [dependencies]
 aratu.workspace = true
@@ -25,6 +27,11 @@ serde_json.workspace = true
 name = "sync"
 path = "tests/sync/main.rs"
 required-features = ["sync"]
+
+[[test]]
+name = "background"
+path = "tests/background.rs"
+required-features = ["background"]
 
 [lints]
 workspace = true
