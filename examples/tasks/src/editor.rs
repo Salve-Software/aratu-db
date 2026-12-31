@@ -52,7 +52,12 @@ fn fields_of(db: Db, task: Task, found: Live<Task>) -> Element {
             moment.map(|moment| moment.written("d MMM H:mm"))
         }
     };
-    let rename = move |title: &str| task::rename(db, &renamed, title.trim());
+    let rename = move |title: &str| {
+        let title = title.trim();
+        if !title.is_empty() {
+            task::rename(db, &renamed, title);
+        }
+    };
     let delete = move || {
         task::delete(db, &deleted);
         go_back();

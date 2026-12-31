@@ -1,5 +1,5 @@
-use aratu::Headless;
 use aratu::explorer::{self, Explorer, Phone};
+use aratu::{Headless, Key, Modifiers};
 
 use super::run;
 use super::task::sample_title;
@@ -109,6 +109,26 @@ fn a_task_is_renamed_finished_and_deleted() {
     app.act("Milk and bread", "Delete");
     app.settle();
     assert!(app.find("No tasks").is_some());
+}
+
+#[test]
+fn a_task_never_loses_its_title() {
+    let mut app = open();
+    add(&mut app, "Milk");
+    app.tap("Milk");
+    app.settle();
+    app.tap("Title");
+    app.press_key(
+        Key::Character('a'),
+        Modifiers {
+            command: true,
+            ..Modifiers::default()
+        },
+    );
+    app.press_key(Key::Backspace, Modifiers::default());
+    app.go_back();
+    app.settle();
+    assert_eq!(titles(&app), ["Milk"]);
 }
 
 #[test]
