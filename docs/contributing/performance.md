@@ -28,6 +28,7 @@ is in `docs/benchmarks/`.
 - **Against SQL by hand.** `cargo run --release -p aratu-db-bench` runs both in turns.
 - **At a small size and at one that is ten times larger.** A cost that grows with the size of the table only shows at the larger.
 - **Numbers that are worse are published too.**
+- **What an app does not use is not in it.** `python3 -B scripts/size.py` tells how much larger an app gets by each feature.
 - **An optimization needs a before and an after.** Without both it is a guess.
 
 ## A cost does not grow unseen
