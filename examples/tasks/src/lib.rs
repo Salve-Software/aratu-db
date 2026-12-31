@@ -2,14 +2,15 @@
 //!
 //! `cargo run --release -p tasks` opens it in a window.
 
+mod claw;
 mod editor;
+mod look;
 mod overview;
 mod task;
 #[cfg(test)]
 mod tests;
 
-use aratu::components::Theme;
-use aratu::{Config, Element, Error, Stack, stack};
+use aratu::prelude::*;
 use aratu_db::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -21,7 +22,7 @@ pub fn run() -> Result<(), Error> {
     let config = Config {
         title: "Tasks".into(),
         size: (420.0, 800.0),
-        ..Theme::default().config()
+        ..look::THEME.config()
     };
     aratu::run(config, app)
 }
@@ -33,6 +34,7 @@ enum Screen {
 }
 
 fn app() -> Element {
+    set_theme(look::THEME);
     let db = Db::open("tasks.db", tables![Task]);
     let screens = Stack::saved("screens", Screen::Overview);
     stack(screens, move |screen| match screen {

@@ -6,6 +6,7 @@ use super::task::sample_title;
 
 fn open() -> Headless {
     let mut app = Headless::launch(run);
+    app.set_display_scale(1.0);
     app.settle();
     app
 }
@@ -20,9 +21,10 @@ fn add(app: &mut Headless, title: &str) {
 
 fn titles(app: &Headless) -> Vec<String> {
     let texts = app.read().into_iter();
+    let first_words = texts.filter_map(|text| Some(text.split_once(',')?.0.to_owned()));
     let known = ["Milk", "Bread", "Apples"];
-    texts
-        .filter(|text| known.contains(&text.as_str()))
+    first_words
+        .filter(|title| known.contains(&title.as_str()))
         .collect()
 }
 
@@ -78,6 +80,9 @@ fn tasks_are_found_by_their_state_and_their_title() {
     app.type_text("b");
     app.settle();
     assert_eq!(titles(&app), ["Bread"]);
+    app.type_text("x");
+    app.settle();
+    assert!(app.find("None is like this").is_some());
 }
 
 #[test]
