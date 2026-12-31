@@ -10,6 +10,7 @@ mod json;
 mod merge;
 mod plan;
 mod remote;
+mod rest;
 mod row;
 mod rule;
 
@@ -19,6 +20,7 @@ pub use error::SyncError;
 pub use json::Dates;
 pub use plan::TablePlan;
 pub use remote::{Answer, Current, Remote};
+pub use rest::{Rest, is_date};
 pub use row::{Change, Fetched, Outgoing, Page, ServerRow};
 pub use rule::{Rule, Side};
 
