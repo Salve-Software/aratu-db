@@ -89,6 +89,7 @@ impl Store {
         connection.set_prepared_statement_cache_capacity(MAX_STATEMENTS);
         connection.pragma_update_and_check(None, "journal_mode", JOURNAL, |_| Ok(()))?;
         connection.pragma_update(None, "synchronous", "NORMAL")?;
+        connection.pragma_update(None, "checkpoint_fullfsync", true)?;
         connection.pragma_update(None, "foreign_keys", true)?;
 
         let preparing = Arc::new(Mutex::new(Tables::default()));

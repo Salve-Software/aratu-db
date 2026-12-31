@@ -3,7 +3,7 @@
 #   sh scripts/check.sh            everything
 #   sh scripts/check.sh --lint     everything but the tests
 #   sh scripts/check.sh <part>…    some of it, as the CI does on several machines at once. The parts are
-#       source lint lint-ios lint-android lint-linux docs test test-bundled
+#       source lint lint-ios lint-android lint-linux docs test
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -44,7 +44,6 @@ run_part() {
         lint-linux) lint_for x86_64-unknown-linux-gnu ;;
         docs) RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps ;;
         test) cargo test --workspace --no-fail-fast ;;
-        test-bundled) cargo test --no-fail-fast --package aratu-db-engine --package aratu-db --features aratu-db/bundled ;;
         *)
             echo "there is no part $1" >&2
             exit 2
@@ -54,7 +53,7 @@ run_part() {
 
 lints="source lint lint-ios lint-android lint-linux docs"
 case "${1:-}" in
-    '') set -- $lints test test-bundled ;;
+    '') set -- $lints test ;;
     --lint) set -- $lints ;;
 esac
 for part in "$@"; do

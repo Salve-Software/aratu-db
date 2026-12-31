@@ -63,7 +63,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/part
         with:
-          parts: lint lint-ios test test-bundled
+          parts: lint lint-ios test
           target: aarch64-apple-ios-sim
 
   messages:

@@ -1,7 +1,7 @@
 use aratu::{Config, Headless, text};
 use aratu_db_engine::{Database, Error, Live};
 
-use crate::app::{INSERT, NOTES, Note, app, wait};
+use crate::app::{INSERT, NOTES, Note, app, app_with_notes, wait};
 
 fn run() -> Result<(), aratu::Error> {
     aratu::run(Config::default(), || {
@@ -118,4 +118,11 @@ fn a_database_that_cannot_open_answers_with_the_reason() {
     assert!(matches!(answer, Err(Error::Open(_))), "{answer:?}");
     let notes: Live<Note> = database.live("SELECT * FROM notes", ());
     assert!(matches!(notes.error(), Some(Error::Open(_))));
+}
+
+#[test]
+fn a_checkpoint_waits_until_the_disk_has_it() {
+    let (mut app, database) = app_with_notes(&["Milk"]);
+    let is_awaited = database.query::<bool>("PRAGMA checkpoint_fullfsync", ());
+    assert_eq!(wait(&mut app, is_awaited), Ok(vec![true]));
 }
