@@ -1,6 +1,7 @@
 //! The server that an app syncs with, declared in the same way as its tables.
 
 pub(crate) mod adapter;
+pub(crate) mod on_database;
 pub(crate) mod rest;
 pub(crate) mod synced;
 

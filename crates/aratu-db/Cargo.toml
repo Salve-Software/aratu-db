@@ -21,5 +21,10 @@ aratu-db-sync = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
 
+[[test]]
+name = "sync"
+path = "tests/sync/main.rs"
+required-features = ["sync"]
+
 [lints]
 workspace = true
