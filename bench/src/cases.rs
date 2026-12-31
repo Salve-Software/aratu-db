@@ -2,14 +2,14 @@
 
 use std::hint::black_box;
 
-use aratu::{Headless, scope, spawn};
+use aratu::{Headless, Scope, scope, spawn};
 use aratu_db::prelude::*;
-use aratu_db::{Error, Transaction};
+use aratu_db::{Error, Live, Pages, Transaction};
 
 use crate::tasks::{Task, task, tasks};
 
 const NEW: i64 = 1_000_000;
-const CASES: [Case; 13] = [
+const CASES: [Case; 16] = [
     Case("build a query", 100_000, build_queries),
     Case("open a file", 200, open_files),
     Case("await a query", 1_000, await_queries),
@@ -23,6 +23,9 @@ const CASES: [Case; 13] = [
     Case("read a late page of 50", 2_000, read_late_page),
     Case("follow a write with 100 rows", 400, follow_with_100),
     Case("follow a write with 1,000 rows", 100, follow_with_1000),
+    Case("follow a write with a page of 100", 400, follow_a_page),
+    Case("follow a write with 10 pages of 100", 100, follow_ten_pages),
+    Case("load the next page of 50", 190, load_pages),
 ];
 
 // The rounds are as many as it takes for the work of the case to be more than that of preparing it.
@@ -166,10 +169,7 @@ fn read_late_page(stage: &mut Stage<'_>, rounds: i64) {
     read_pages(stage, rounds, Some(last));
 }
 
-fn follow(stage: &mut Stage<'_>, rounds: i64, count: u32) {
-    let query = stage.db.select::<Task>().order_by(Task::updated_at.desc());
-    let (_scope, rows) = scope(|| query.limit(count).live());
-    stage.app.settle();
+fn change_first_row(stage: &mut Stage<'_>, rounds: i64, rows: Live<Task>) {
     let shown = rows.with(|rows| rows[0].id);
     for round in 0..rounds {
         let change = stage.db.update::<Task>().set(Task::project_id, round);
@@ -179,10 +179,42 @@ fn follow(stage: &mut Stage<'_>, rounds: i64, count: u32) {
     }
 }
 
+fn follow(stage: &mut Stage<'_>, rounds: i64, count: u32) {
+    let query = stage.db.select::<Task>().order_by(Task::updated_at.desc());
+    let (_scope, rows) = scope(|| query.limit(count).live());
+    stage.app.settle();
+    change_first_row(stage, rounds, rows);
+}
+
 fn follow_with_100(stage: &mut Stage<'_>, rounds: i64) {
     follow(stage, rounds, 100);
 }
 
 fn follow_with_1000(stage: &mut Stage<'_>, rounds: i64) {
     follow(stage, rounds, 1_000);
+}
+
+fn pages(stage: &mut Stage<'_>, page: u32, count: i64) -> (Scope, Pages<Task>) {
+    let query = stage.db.select::<Task>().order_by(Task::updated_at.desc());
+    let (scope, pages) = scope(|| query.pages(page));
+    for _ in 1..count {
+        pages.fetch_next_page();
+        stage.app.settle();
+    }
+    (scope, pages)
+}
+
+fn follow_a_page(stage: &mut Stage<'_>, rounds: i64) {
+    let (_scope, pages) = pages(stage, 100, 1);
+    change_first_row(stage, rounds, *pages);
+}
+
+fn follow_ten_pages(stage: &mut Stage<'_>, rounds: i64) {
+    let (_scope, pages) = pages(stage, 100, 10);
+    change_first_row(stage, rounds, *pages);
+}
+
+fn load_pages(stage: &mut Stage<'_>, rounds: i64) {
+    let (_scope, pages) = pages(stage, 50, 1 + rounds);
+    assert_eq!(pages.with(Vec::len) as i64, 50 + 50 * rounds);
 }

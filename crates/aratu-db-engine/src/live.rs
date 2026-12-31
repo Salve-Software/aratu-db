@@ -33,8 +33,6 @@ impl<P: Into<Params>, F: Fn() -> P + 'static> LiveParams<Reactive> for F {
     }
 }
 
-type Answer<T> = Result<Vec<T>, Error>;
-
 #[derive(Clone, Debug, PartialEq)]
 enum Progress {
     Loading,
@@ -50,7 +48,7 @@ pub struct Live<T: 'static> {
 }
 
 impl<T> Live<T> {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             rows: signal(Vec::new()),
             progress: signal(Progress::Loading),
@@ -78,22 +76,38 @@ impl<T> Live<T> {
         })
     }
 
-    fn take(self, answer: Answer<T>) -> Vec<T> {
+    pub(crate) fn replace(self, new: Vec<T>) -> Vec<T> {
         let mut old = Vec::new();
         batch(|| {
-            let progress = match answer {
-                Ok(new) => {
-                    self.rows.update(|rows| old = mem::replace(rows, new));
-                    Progress::Read
-                }
-                Err(error) => Progress::Failed(error),
-            };
-            let is_new = self.progress.with_untracked(|before| *before != progress);
-            if is_new {
-                self.progress.set(progress);
-            }
+            self.rows.update(|rows| old = mem::replace(rows, new));
+            self.confirm();
         });
         old
+    }
+
+    pub(crate) fn append(self, new: Vec<T>) {
+        batch(|| {
+            self.rows.update(|rows| rows.extend(new));
+            self.confirm();
+        });
+    }
+
+    pub(crate) fn confirm(self) {
+        self.progress.set(Progress::Read);
+    }
+
+    pub(crate) fn fail(self, error: Error) {
+        self.progress.set(Progress::Failed(error));
+    }
+
+    fn take(self, answer: Result<Vec<T>, Error>) -> Vec<T> {
+        match answer {
+            Ok(rows) => self.replace(rows),
+            Err(error) => {
+                self.fail(error);
+                Vec::new()
+            }
+        }
     }
 }
 
@@ -140,8 +154,8 @@ struct Rows<T> {
 impl<T: DeserializeOwned + Send + 'static> Query for Rows<T> {
     type Answer = Vec<T>;
 
-    fn sql(&self) -> &str {
-        &self.sql
+    fn sql(&self) -> String {
+        self.sql.to_string()
     }
 
     fn read(&mut self, store: &mut Store, _has_changed: bool) -> Result<Option<Vec<T>>, Error> {

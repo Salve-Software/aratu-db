@@ -25,6 +25,13 @@ pub enum Count<P> {
 }
 
 impl<P> Count<P> {
+    fn map<Q>(&self, change: &mut impl FnMut(&P) -> Q) -> Count<Q> {
+        match self {
+            Self::Fixed(count) => Count::Fixed(*count),
+            Self::Param(param) => Count::Param(change(param)),
+        }
+    }
+
     fn write(self, sql: &mut String, params: &mut Vec<P>) {
         match self {
             Self::Fixed(count) => {
@@ -65,6 +72,29 @@ impl<P> Query<P> {
             Some(before) => before.and(condition),
             None => condition,
         });
+    }
+
+    /// Ends the order with the primary key, in the direction of the column before it, so that no two rows are equal in it.
+    pub fn end_order_with(&mut self, key: &'static str) {
+        if self.order.iter().any(|order| order.column == key) {
+            return;
+        }
+        let last = self.order.last();
+        self.order.push(Order {
+            column: key,
+            is_descending: last.is_some_and(|last| last.is_descending),
+        });
+    }
+
+    /// Returns the same query with the parameters that `change` returns.
+    pub fn map<Q>(&self, change: &mut impl FnMut(&P) -> Q) -> Query<Q> {
+        let condition = self.condition.as_ref();
+        Query {
+            condition: condition.map(|condition| condition.map(change)),
+            order: self.order.clone(),
+            limit: self.limit.as_ref().map(|limit| limit.map(change)),
+            offset: self.offset.as_ref().map(|offset| offset.map(change)),
+        }
     }
 
     /// Writes the query as SQL. `columns` is SQL too: a list of quoted names, or an expression.
@@ -152,6 +182,51 @@ mod tests {
                         ORDER BY \"title\" DESC, \"id\" LIMIT ? OFFSET ?";
         assert_eq!(statement.sql, expected);
         assert_eq!(statement.params, [1, 2, 3]);
+    }
+
+    #[test]
+    fn an_order_ends_with_the_key_once() {
+        let order = |column, is_descending| Order {
+            column,
+            is_descending,
+        };
+        let cases = [
+            (vec![], vec![order("id", false)]),
+            (
+                vec![order("size", true)],
+                vec![order("size", true), order("id", true)],
+            ),
+            (
+                vec![order("id", false), order("size", true)],
+                vec![order("id", false), order("size", true)],
+            ),
+        ];
+        for (before, expected) in cases {
+            let mut query = Query::<i32> {
+                order: before,
+                ..Query::default()
+            };
+            query.end_order_with("id");
+            assert_eq!(query.order, expected);
+        }
+    }
+
+    #[test]
+    fn a_query_with_other_parameters_is_written_the_same() {
+        let mut query = Query {
+            limit: Some(Count::Param(2)),
+            offset: Some(Count::Fixed(3)),
+            ..Query::default()
+        };
+        query.filter(Condition::Compare("size", Comparison::Greater, 1));
+        query.end_order_with("id");
+        let other = query.map(&mut |param| param.to_string());
+        let (one, other) = (
+            query.into_statement("tasks", "1"),
+            other.into_statement("tasks", "1"),
+        );
+        assert_eq!(one.sql, other.sql);
+        assert_eq!(other.params, ["1", "2"]);
     }
 
     #[test]

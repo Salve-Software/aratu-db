@@ -3,11 +3,11 @@
 use std::collections::BTreeSet;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use aratu_db_core::Statement;
-use aratu_db_engine::{Database, Error, Transaction, Value};
+use aratu_db_core::{Query, Statement};
+use aratu_db_engine::{Error, Transaction};
 
-use crate::Operand;
 use crate::operand::with_current_values;
+use crate::{Db, Operand, Table};
 
 // A scan of fewer rows is about as fast as an index.
 const LARGE_TABLE: usize = 1_000;
@@ -26,16 +26,23 @@ fn examined() -> MutexGuard<'static, BTreeSet<String>> {
     EXAMINED.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-pub(crate) fn advise(database: &Database, table: &'static str, statement: &Statement<Operand>) {
+pub(crate) fn advise<T: Table>(db: Db, query: &Query<Operand>, columns: &str) {
+    if !cfg!(debug_assertions) {
+        return;
+    }
+    let statement = query.clone().into_statement(T::NAME, columns);
     if examined().contains(&statement.sql) {
         return;
     }
-    let Statement { sql, params } = with_current_values(statement.clone());
-    database.transaction(move |tx| {
+    let has_filter = query.condition.is_some();
+    let Statement { sql, params } = with_current_values(statement);
+    db.database().transaction(move |tx| {
         if examined().contains(&sql) {
             return Ok(());
         }
-        match examine(tx, table, &sql, params)? {
+        let table = T::NAME;
+        let plan = tx.query::<Step>(&format!("EXPLAIN QUERY PLAN {sql}"), params)?;
+        match examine(tx, table, &plan, has_filter)? {
             Finding::SlowOnceTheTableIsLarge => return Ok(()),
             Finding::Fast => {}
             Finding::Slow(problem) => eprintln!(
@@ -51,11 +58,10 @@ pub(crate) fn advise(database: &Database, table: &'static str, statement: &State
 fn examine(
     tx: &mut Transaction<'_>,
     table: &str,
-    sql: &str,
-    params: Vec<Value>,
+    plan: &[Step],
+    has_filter: bool,
 ) -> Result<Finding, Error> {
-    let plan = tx.query::<Step>(&format!("EXPLAIN QUERY PLAN {sql}"), params)?;
-    let Some(problem) = problem_in(&plan) else {
+    let Some(problem) = problem_in(plan, has_filter) else {
         return Ok(Finding::Fast);
     };
     let rows = format!("SELECT count(*) FROM (SELECT 1 FROM \"{table}\" LIMIT {LARGE_TABLE})");
@@ -67,14 +73,15 @@ fn examine(
     })
 }
 
-fn problem_in(plan: &[Step]) -> Option<&'static str> {
+// Without a filter all rows are asked for, and no index finds them sooner.
+fn problem_in(plan: &[Step], has_filter: bool) -> Option<&'static str> {
     let sorts = |step: &str| step.starts_with("USE TEMP B-TREE FOR ORDER BY");
     let scans = |step: &str| {
         step.starts_with("SCAN ") && !step.contains(" INDEX ") && !step.contains("json_each")
     };
     if plan.iter().any(|(.., step)| sorts(step)) {
         Some("sorts all rows that it finds")
-    } else if plan.iter().any(|(.., step)| scans(step)) {
+    } else if has_filter && plan.iter().any(|(.., step)| scans(step)) {
         Some("scans the whole table")
     } else {
         None
@@ -84,6 +91,16 @@ fn problem_in(plan: &[Step]) -> Option<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn problem_of(step: &str, has_filter: bool) -> Option<&'static str> {
+        problem_in(&[(0, 0, 0, step.into())], has_filter)
+    }
+
+    #[test]
+    fn a_list_of_all_rows_has_to_read_them_all() {
+        assert_eq!(problem_of("SCAN tasks", false), None);
+        assert!(problem_of("USE TEMP B-TREE FOR ORDER BY", false).is_some());
+    }
 
     #[test]
     fn only_scans_and_sorts_are_problems() {
@@ -98,7 +115,7 @@ mod tests {
             ("SEARCH tasks USING INDEX tasks__at__index (at>?)", None),
         ];
         for (step, expected) in cases {
-            assert_eq!(problem_in(&[(0, 0, 0, step.into())]), expected, "{step}");
+            assert_eq!(problem_of(step, true), expected, "{step}");
         }
     }
 }

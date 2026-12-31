@@ -11,7 +11,7 @@ use crate::open_files::{self, File};
 use crate::row::Columns;
 use crate::store::{Changes, Store, Transaction};
 use crate::worker::Worker;
-use crate::{Error, Live, Params, Pending, live};
+use crate::{Error, Live, PagedQuery, Pages, Params, Pending, live, pages};
 
 // For fewer rows it takes longer to wake the other thread.
 const LONG_LIST: usize = 100;
@@ -134,6 +134,16 @@ impl Database {
             let (sql, params) = statement();
             (sql.into(), params.into())
         })
+    }
+
+    /// Returns the rows of a query page by page, and follows the tables that it reads until its scope ends. The closure can read
+    /// signals: another query begins again with its first page.
+    pub fn pages<T: DeserializeOwned + Send + 'static, Q: PagedQuery>(
+        &self,
+        page: usize,
+        query: impl Fn() -> Q + 'static,
+    ) -> Pages<T> {
+        pages::pages(self, page, query)
     }
 
     /// Calls `handler` with the names of the tables that were written, once for a burst of writes, until its scope ends. The

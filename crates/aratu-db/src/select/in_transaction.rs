@@ -8,7 +8,7 @@ use super::Select;
 use crate::operand::with_current_values;
 use crate::{Table, Transaction};
 
-impl<T: Table, R: DeserializeOwned> Select<T, R, &mut Transaction<'_, '_>> {
+impl<T: Table, R: DeserializeOwned, Extent> Select<T, R, &mut Transaction<'_, '_>, Extent> {
     pub fn all(self) -> Result<Vec<R>, Error> {
         let (tx, statement) = self.into_statement();
         let Statement { sql, params } = with_current_values(statement);

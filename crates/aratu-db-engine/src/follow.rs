@@ -12,7 +12,7 @@ use crate::{Database, Error};
 pub(crate) trait Query: Send + 'static {
     type Answer: Send + 'static;
 
-    fn sql(&self) -> &str;
+    fn sql(&self) -> String;
 
     // `None` is for what the app knows already.
     fn read(&mut self, store: &mut Store, has_changed: bool)
