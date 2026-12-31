@@ -1,57 +1,46 @@
 //! What the thread of a database does: it runs the jobs in order, and then the live queries whose tables changed.
 
-use std::collections::BTreeSet;
+use std::mem;
 use std::path::Path;
-use std::sync::Arc;
 use std::sync::mpsc::Receiver;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use aratu::{Sender, WorkGuard};
 
 use crate::Error;
+use crate::follow::Run;
 use crate::jobs::{Job, Migrations};
-use crate::store::Store;
+use crate::store::{SCHEMA_TABLE, Store, TablesRead};
 
 const LONGEST_BURST: Duration = Duration::from_millis(8);
+// The UI thread may be waiting for its first rows.
+const LONGEST_BURST_WITH_A_NEW_QUERY: Duration = Duration::from_millis(1);
 
-pub(crate) type HashOfRowsSent = Option<u64>;
-type Run = Box<dyn FnMut(Result<&mut Store, Error>, &mut HashOfRowsSent) + Send>;
-
-pub(crate) struct LiveQuery {
+struct Follower {
     id: u64,
-    sql: Arc<str>,
-    tables: BTreeSet<String>,
-    sent: HashOfRowsSent,
-    run: Run,
+    query: Arc<Mutex<dyn Run>>,
+    tables: TablesRead,
+    is_due: bool,
 }
 
-impl LiveQuery {
-    pub(crate) fn new(
-        id: u64,
-        sql: Arc<str>,
-        run: impl FnMut(Result<&mut Store, Error>, &mut HashOfRowsSent) + Send + 'static,
-    ) -> Self {
-        Self {
-            id,
-            sql,
-            tables: BTreeSet::new(),
-            sent: None,
-            run: Box::new(run),
+impl Follower {
+    fn run(&mut self, store: &mut Result<Store, Error>, has_changed: bool) {
+        let mut query = self.query.lock().unwrap_or_else(PoisonError::into_inner);
+        let store = match store {
+            Ok(store) => store,
+            Err(error) => return query.run(Err(error.clone()), has_changed),
+        };
+        let tables = store.note_tables_read(|store| query.run(Ok(store), has_changed));
+        if !tables.is_empty() {
+            self.tables = tables;
         }
-    }
-
-    fn run(&mut self, store: Result<&mut Store, Error>) {
-        (self.run)(store, &mut self.sent);
-    }
-
-    fn follow_tables(&mut self, store: &mut Store) {
-        self.tables = store.tables_read_by(&self.sql).unwrap_or_default();
     }
 }
 
 pub(crate) struct Worker {
     pub(crate) store: Result<Store, Error>,
-    live: Vec<LiveQuery>,
+    followers: Vec<Follower>,
     listeners: Vec<Sender<Vec<String>>>,
     answers: Vec<Box<dyn FnOnce()>>,
     guards: Vec<WorkGuard>,
@@ -68,7 +57,7 @@ impl Worker {
         });
         Self {
             store: store.map_err(cannot_open),
-            live: Vec::new(),
+            followers: Vec::new(),
             listeners: Vec::new(),
             answers: Vec::new(),
             guards: Vec::new(),
@@ -89,7 +78,7 @@ impl Worker {
         run(self);
         let start = Instant::now();
         while !is_alone
-            && start.elapsed() < LONGEST_BURST
+            && start.elapsed() < self.longest_burst()
             && let Ok(next) = jobs.try_recv()
         {
             (next.run)(self);
@@ -103,18 +92,23 @@ impl Worker {
         self.guards.clear();
     }
 
+    fn longest_burst(&self) -> Duration {
+        if self.followers.iter().any(|follower| follower.is_due) {
+            LONGEST_BURST_WITH_A_NEW_QUERY
+        } else {
+            LONGEST_BURST
+        }
+    }
+
     fn refresh(&mut self) {
-        let Ok(store) = &mut self.store else {
-            return;
-        };
-        let changed = store.take_changed();
-        let is_new_schema = changed.contains("sqlite_master");
-        for query in &mut self.live {
-            if is_new_schema {
-                query.follow_tables(store);
-            }
-            if is_new_schema || !query.tables.is_disjoint(&changed) {
-                query.run(Ok(store));
+        let changed = self.store.as_mut().map(Store::take_changed);
+        let changed = changed.unwrap_or_default();
+        let is_new_schema = changed.contains(SCHEMA_TABLE);
+        for follower in &mut self.followers {
+            let is_due = mem::take(&mut follower.is_due);
+            let has_changed = is_new_schema || follower.tables.have_any_of(&changed);
+            if is_due || has_changed {
+                follower.run(&mut self.store, has_changed);
             }
         }
         if !changed.is_empty() {
@@ -138,23 +132,22 @@ impl Worker {
         self.guards.push(guard);
     }
 
-    pub(crate) fn set_live(&mut self, mut query: LiveQuery) {
-        let before = self.live.iter().position(|known| known.id == query.id);
-        if let Some(before) = before {
-            query.sent = self.live.remove(before).sent;
+    pub(crate) fn run_soon(&mut self, id: u64, query: Arc<Mutex<dyn Run>>) {
+        let mut followers = self.followers.iter_mut();
+        if let Some(known) = followers.find(|follower| follower.id == id) {
+            known.is_due = true;
+            return;
         }
-        match &mut self.store {
-            Ok(store) => {
-                query.follow_tables(store);
-                query.run(Ok(store));
-                self.live.push(query);
-            }
-            Err(error) => query.run(Err(error.clone())),
-        }
+        self.followers.push(Follower {
+            id,
+            query,
+            tables: TablesRead::default(),
+            is_due: true,
+        });
     }
 
-    pub(crate) fn remove_live(&mut self, id: u64) {
-        self.live.retain(|query| query.id != id);
+    pub(crate) fn forget(&mut self, id: u64) {
+        self.followers.retain(|follower| follower.id != id);
     }
 }
 
