@@ -94,6 +94,7 @@ pub(crate) fn open_database() -> Db {
 ```
 
 - `let` is `const`. The last line of a function has no `;`, and is what it returns.
+- `ADDRESS` is where the server is, such as `https://api.example.com`.
 - **`Rest`** fetches, sends, changes and deletes rows at `/products`. [What a server has to do](SERVER.md) has the requests, and
   what to write for a server with other ones. This one has another query for its list.
 - **`last_write_wins`** says what happens if a price was changed here and on the server: the later change stays. The other rules
@@ -103,6 +104,17 @@ pub(crate) fn open_database() -> Db {
 
 From then on the app syncs by itself: when it opens or comes back, when the network does, a second after a write, and when a
 screen reads rows that were fetched more than a minute ago. `Server::when` changes that.
+
+To try this app, start the server that it is made for. It needs Node, and keeps its rows in memory:
+
+```sh
+git clone --depth 1 https://github.com/Salve-Software/react-native-salve-db
+cd react-native-salve-db
+npm install --workspace salve-db-server
+REQUIRE_AUTH=true npm run start:pglite --workspace salve-db-server
+```
+
+It answers at `http://localhost:4000`. Its user is `demo@salve.dev`, with the password `salve-demo-2026`.
 
 ## 4. Write
 

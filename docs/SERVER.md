@@ -57,8 +57,8 @@ A server may do each of these in another way, and the app says so:
 **Keep the keys of the app.** With `with_keys()` a new row is sent with its `id`, for which `new_key()` makes a UUID. The row has
 the same key everywhere then, and cannot be made twice. If it is there already, answer `409`, or the row.
 
-**Send a push without a title when something is new.** An app with the features `background` and `push` syncs then, also while it
-is closed.
+**Send a push without a title when something is new.** An app with the feature `background`, and `push` of Aratu, syncs then,
+also while it is closed.
 
 ## What an app does with an answer
 
