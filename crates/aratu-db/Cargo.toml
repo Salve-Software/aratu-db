@@ -1,0 +1,20 @@
+[package]
+name = "aratu-db"
+description = "Typed SQLite tables, live queries and transactions for apps made with Aratu."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+aratu.workspace = true
+aratu-db-core.workspace = true
+aratu-db-engine.workspace = true
+aratu-db-macros.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

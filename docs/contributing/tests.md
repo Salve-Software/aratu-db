@@ -1,0 +1,45 @@
+# Tests
+
+`cargo test --workspace`. Every module with logic has tests, and each test runs by itself, without a window and without a user.
+
+## Where they live
+
+| What is tested                          | Where                                                          |
+| --------------------------------------- | -------------------------------------------------------------- |
+| A private function                      | the same file, in `mod tests`                                  |
+| The public API of a crate               | `tests/<name>/`, one file for each subject, all in one program |
+| A mistake that must not compile         | `crates/aratu-db/src/refused.rs`                               |
+| A message of a derive macro             | `crates/aratu-db-macros/src/table/tests.rs`                    |
+| A migration                             | `crates/aratu-db-core/tests/migration/`, on a real database    |
+| A file of an older version              | `crates/aratu-db-engine/tests/files/`, which is never made anew |
+| The reload of an app during development | `scripts/test_reload.py`, on Android and in a simulator of iOS  |
+| All of it on iOS                        | `scripts/test_ios.py`, inside of the oldest iOS that is there  |
+
+A test uses the public API unless it cannot. A test that knows private parts has to change with them.
+
+## Apps without a window
+
+`aratu::Headless` runs an app and drives it like a user. `App` in `crates/aratu-db/tests/database/app.rs` opens a database in
+one, and `app.run(async |db| …)` awaits what is asked of it. Each app has a folder of its own, which is deleted with it.
+
+`settle()` waits for the work of the database, and gives up after a few seconds. A test with a lot of work awaits its last answer
+first, as the computer may be busy. No test sleeps.
+
+## Sessions
+
+`tests/engine/taped.rs` uses an app in real time and replays the recorded session. Both have to show the same, with every number
+of `SEED`. What an app gets from the database by a new way belongs in that test.
+
+## How to write one
+
+- **The name is a sentence that states the behavior**, with the words of a user of the crate:
+  `an_upsert_restores_a_deleted_row`, not `test_upsert`.
+- **Three cases:** what should happen, what should **not**, and the edge.
+- **One behavior for each test.** If the name needs an "and", it may be two tests.
+- **`expect("a new row")`**, never `unwrap()`: it says what was expected.
+- **A bug fix starts with the test that fails.** Run it before the fix, to see that it does.
+
+## Performance is tested with counts, not with a clock
+
+A time depends on the computer. A test says how many rows are read, sent or written, and `performance.md` says how times and
+instructions are measured.

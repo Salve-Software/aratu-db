@@ -1,0 +1,129 @@
+name: Check
+
+# For each pull request, and for `develop` after it: two changes that are fine alone may not be so together. A version is
+# checked by the same jobs, which release.yml calls.
+on:
+  pull_request:
+  push:
+    branches: [develop]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# The oldest Rust that is supported. The lints of a newer one are taken in together with it.
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_TERM_COLOR: always
+  RUSTUP_TOOLCHAIN: 1.95.0
+
+jobs:
+  linux:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Source, lints and documentation
+            parts: source lint docs
+          - name: Lints for Android
+            parts: lint-android
+            target: aarch64-linux-android
+          - name: Tests on Linux
+            parts: test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/part
+        with:
+          parts: ${{ matrix.parts }}
+          target: ${{ matrix.target }}
+
+  # GitHub gives all repositories of the organization five Macs at a time. A pull request into the branch of another one waits
+  # for its own until that is merged.
+  mac:
+    name: Lints and tests on a Mac
+    if: >-
+      github.event_name != 'pull_request' || github.base_ref == 'develop' || github.base_ref == 'main' ||
+      startsWith(github.base_ref, 'release/')
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/part
+        with:
+          parts: lint lint-ios test
+          target: aarch64-apple-ios-sim
+
+  messages:
+    name: Messages of the commits
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    env:
+      INTO: ${{ github.base_ref }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: python3 -B scripts/check_message.py --since "origin/$INTO"
+      - run: python3 -B scripts/release.py next 2>> "$GITHUB_STEP_SUMMARY"
+
+  dependencies:
+    name: Licenses and known defects
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+
+  # Both versions are built and counted by the same machine.
+  cost:
+    name: What it costs
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      INTO: ${{ github.base_ref }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      - run: sudo apt-get update --quiet && sudo apt-get install --yes --no-install-recommends valgrind fonts-ubuntu
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: cost
+          workspaces: . -> target/cost/build
+          cache-on-failure: true
+      - shell: bash
+        run: python3 -B scripts/cost.py "origin/$INTO" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # The rules of `develop` and `main` ask for this one, whatever the others are called.
+  checked:
+    name: Checked
+    needs: [linux, mac, messages, dependencies, cost]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      # A job that got no machine is neither a failure nor cancelled in `needs`. So all have to say that they are done.
+      - env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "$RESULTS"
+          jq --exit-status 'all(. == "success" or . == "skipped")' <<< "$RESULTS"

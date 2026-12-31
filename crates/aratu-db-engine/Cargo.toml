@@ -1,0 +1,23 @@
+[package]
+name = "aratu-db-engine"
+description = "SQLite on its own thread, with queries that follow the changes."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+aratu = { workspace = true, features = ["system"] }
+foldhash.workspace = true
+rusqlite = { workspace = true, features = ["bundled", "cache", "hooks"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+rustix = { version = "1", default-features = false, features = ["fs", "std"] }
+
+[lints]
+workspace = true

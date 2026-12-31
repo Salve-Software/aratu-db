@@ -1,0 +1,343 @@
+//! The connection to SQLite. It finds out which tables each statement reads and writes.
+
+use std::collections::{BTreeSet, HashMap};
+use std::hash::{BuildHasher, Hash, Hasher};
+use std::ops::ControlFlow;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::path::Path;
+use std::rc::Rc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use foldhash::quality::{FixedState, FoldHasher};
+use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
+use rusqlite::types::ValueRef;
+use rusqlite::{Connection, Row, params_from_iter};
+use serde::de::DeserializeOwned;
+
+use crate::row::{self, Columns};
+use crate::run_mode::RunMode;
+use crate::{Error, Params, migrations};
+
+const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
+const MAX_STATEMENTS: usize = 256;
+pub(crate) const SCHEMA_TABLE: &str = "sqlite_master";
+
+/// The changes of a statement.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Changes {
+    pub rows: usize,
+    pub last_inserted_id: i64,
+}
+
+#[derive(Default)]
+struct Tables {
+    read: BTreeSet<String>,
+    written: BTreeSet<String>,
+}
+
+impl Tables {
+    fn add(&mut self, action: AuthAction<'_>) {
+        match action {
+            AuthAction::Read { table_name, .. } => self.read.insert(table_name.to_owned()),
+            AuthAction::Insert { table_name }
+            | AuthAction::Update { table_name, .. }
+            | AuthAction::Delete { table_name } => self.written.insert(table_name.to_owned()),
+            _ => false,
+        };
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct TablesRead(Vec<Rc<Tables>>);
+
+impl TablesRead {
+    fn add(&mut self, tables: &Rc<Tables>) {
+        if !self.0.iter().any(|known| Rc::ptr_eq(known, tables)) {
+            self.0.push(Rc::clone(tables));
+        }
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    pub(crate) fn have_any_of(&self, changed: &BTreeSet<String>) -> bool {
+        let mut read = self.0.iter().map(|tables| &tables.read);
+        !changed.is_empty() && read.any(|read| !read.is_disjoint(changed))
+    }
+}
+
+pub(crate) struct Store {
+    connection: Connection,
+    preparing: Arc<Mutex<Tables>>,
+    statements: HashMap<String, Rc<Tables>, FixedState>,
+    changed: BTreeSet<String>,
+    noted: Option<TablesRead>,
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl Store {
+    pub(crate) fn open(path: &Path, mode: RunMode) -> Result<Self, Error> {
+        let mut connection = Connection::open(path)?;
+        connection.busy_timeout(BUSY_TIMEOUT)?;
+        connection.set_prepared_statement_cache_capacity(MAX_STATEMENTS);
+        connection.pragma_update_and_check(None, "journal_mode", mode.journal(), |_| Ok(()))?;
+        connection.pragma_update(None, "synchronous", mode.synchronous())?;
+        connection.pragma_update(None, "checkpoint_fullfsync", true)?;
+        connection.pragma_update(None, "foreign_keys", true)?;
+
+        let preparing = Arc::new(Mutex::new(Tables::default()));
+        let tables = Arc::clone(&preparing);
+        connection.authorizer(Some(move |context: AuthContext<'_>| {
+            lock(&tables).add(context.action);
+            Authorization::Allow
+        }))?;
+        Ok(Self {
+            connection,
+            preparing,
+            statements: HashMap::default(),
+            changed: BTreeSet::new(),
+            noted: None,
+        })
+    }
+
+    pub(crate) fn migrate(&mut self, migrations: &[&str]) -> Result<(), Error> {
+        self.without_foreign_keys(|store| {
+            if migrations::run(&mut store.connection, migrations)? {
+                store.statements.clear();
+                store.changed.insert(SCHEMA_TABLE.to_owned());
+            }
+            Ok(())
+        })
+    }
+
+    // SQLite recommends this to change tables: `DROP TABLE` deletes the rows first, and with them those that refer to them.
+    pub(crate) fn without_foreign_keys<R>(
+        &mut self,
+        run: impl FnOnce(&mut Self) -> Result<R, Error>,
+    ) -> Result<R, Error> {
+        self.connection.pragma_update(None, "foreign_keys", false)?;
+        let result = run(self);
+        self.connection.pragma_update(None, "foreign_keys", true)?;
+        result
+    }
+
+    fn tables_of(&mut self, sql: &str) -> Result<Rc<Tables>, Error> {
+        if let Some(tables) = self.statements.get(sql) {
+            return Ok(Rc::clone(tables));
+        }
+        *lock(&self.preparing) = Tables::default();
+        drop(self.connection.prepare(sql)?);
+        let tables = Rc::new(std::mem::take(&mut *lock(&self.preparing)));
+        if self.statements.len() == MAX_STATEMENTS {
+            self.statements.clear();
+        }
+        self.statements.insert(sql.to_owned(), Rc::clone(&tables));
+        Ok(tables)
+    }
+
+    pub(crate) fn note_tables_read(&mut self, by: impl FnOnce(&mut Self)) -> TablesRead {
+        self.noted = Some(TablesRead::default());
+        by(self);
+        self.noted.take().unwrap_or_default()
+    }
+
+    fn track<R>(
+        &mut self,
+        sql: &str,
+        run: impl FnOnce(&mut Connection) -> Result<R, Error>,
+    ) -> Result<(R, bool), Error> {
+        let tables = self.tables_of(sql)?;
+        if let Some(noted) = &mut self.noted {
+            noted.add(&tables);
+        }
+        let before = self.connection.total_changes();
+        let result = run(&mut self.connection)?;
+        let has_changed = self.connection.total_changes() != before;
+        let is_new_schema = tables.written.contains(SCHEMA_TABLE);
+        if has_changed || is_new_schema {
+            self.note_changed(&tables.written);
+        }
+        if is_new_schema {
+            self.statements.clear();
+        }
+        Ok((result, has_changed))
+    }
+
+    fn note_changed(&mut self, tables: &BTreeSet<String>) {
+        for table in tables {
+            if !self.changed.contains(table) {
+                self.changed.insert(table.clone());
+            }
+        }
+    }
+
+    pub(crate) fn execute(&mut self, sql: &str, params: &Params) -> Result<Changes, Error> {
+        let (rows, has_changed) = self.track(sql, |connection| {
+            let mut statement = connection.prepare_cached(sql)?;
+            Ok(statement.execute(params_from_iter(&params.0))?)
+        })?;
+        Ok(Changes {
+            rows: if has_changed { rows } else { 0 },
+            last_inserted_id: self.connection.last_insert_rowid(),
+        })
+    }
+
+    pub(crate) fn query<T: DeserializeOwned>(
+        &mut self,
+        sql: &str,
+        params: &Params,
+        columns: Columns,
+        mut on_row: impl FnMut(&Row<'_>) -> Result<(), Error>,
+    ) -> Result<Vec<T>, Error> {
+        let mut values = Vec::new();
+        self.each_row(sql, params, |row| {
+            on_row(row)?;
+            values.push(row::read(row, columns)?);
+            Ok(ControlFlow::Continue(()))
+        })?;
+        Ok(values)
+    }
+
+    pub(crate) fn each_row(
+        &mut self,
+        sql: &str,
+        params: &Params,
+        mut on_row: impl FnMut(&Row<'_>) -> Result<ControlFlow<()>, Error>,
+    ) -> Result<(), Error> {
+        self.track(sql, |connection| {
+            let mut statement = connection.prepare_cached(sql)?;
+            let mut rows = statement.query(params_from_iter(&params.0))?;
+            while let Some(row) = rows.next()?
+                && on_row(row)?.is_continue()
+            {}
+            Ok(())
+        })?;
+        Ok(())
+    }
+
+    pub(crate) fn transaction<R>(
+        &mut self,
+        run: impl FnOnce(&mut Transaction<'_>) -> Result<R, Error>,
+    ) -> Result<R, Error> {
+        let changed_before = self.changed.clone();
+        self.connection.execute_batch("BEGIN IMMEDIATE")?;
+        let result = catch_unwind(AssertUnwindSafe(|| run(&mut Transaction(self))));
+        let result = result.unwrap_or(Err(Error::Panicked)).and_then(|result| {
+            self.connection.execute_batch("COMMIT")?;
+            Ok(result)
+        });
+        if result.is_err() {
+            self.changed = changed_before;
+            if !self.connection.is_autocommit() {
+                self.connection.execute_batch("ROLLBACK")?;
+            }
+        }
+        result
+    }
+
+    pub(crate) fn take_changed(&mut self) -> BTreeSet<String> {
+        std::mem::take(&mut self.changed)
+    }
+}
+
+/// Statements that are applied together or not at all.
+pub struct Transaction<'a>(&'a mut Store);
+
+impl Transaction<'_> {
+    /// Runs a statement that returns no rows.
+    pub fn execute(&mut self, sql: &str, params: impl Into<Params>) -> Result<Changes, Error> {
+        self.0.execute(sql, &params.into())
+    }
+
+    /// Runs a query and returns its rows.
+    pub fn query<T: DeserializeOwned>(
+        &mut self,
+        sql: &str,
+        params: impl Into<Params>,
+    ) -> Result<Vec<T>, Error> {
+        let params = params.into();
+        self.0.query(sql, &params, Columns::ByName, |_| Ok(()))
+    }
+
+    /// Runs a query whose columns have the order of the fields of the struct, which is quicker than to find each by its name.
+    pub fn query_in_order<T: DeserializeOwned>(
+        &mut self,
+        sql: &str,
+        params: impl Into<Params>,
+    ) -> Result<Vec<T>, Error> {
+        let params = params.into();
+        self.0.query(sql, &params, Columns::InOrder, |_| Ok(()))
+    }
+}
+
+#[derive(Clone)]
+pub(crate) struct RowsHasher(FoldHasher<'static>);
+
+impl Default for RowsHasher {
+    fn default() -> Self {
+        Self(FixedState::default().build_hasher())
+    }
+}
+
+impl RowsHasher {
+    pub(crate) fn add(&mut self, row: &Row<'_>) -> Result<(), Error> {
+        let hasher = &mut self.0;
+        for index in 0..row.as_ref().column_count() {
+            let value = row.get_ref(index)?;
+            std::mem::discriminant(&value).hash(hasher);
+            match value {
+                ValueRef::Null => {}
+                ValueRef::Integer(number) => number.hash(hasher),
+                ValueRef::Real(number) => number.to_bits().hash(hasher),
+                ValueRef::Text(bytes) | ValueRef::Blob(bytes) => bytes.hash(hasher),
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn finish(&self) -> u64 {
+        self.0.finish()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{env, fs, process};
+
+    use rusqlite::types::Value;
+
+    use super::*;
+
+    fn setting(name: &str, mode: RunMode) -> Value {
+        let file = format!("aratu-db-{name}-{mode:?}-{}.db", process::id());
+        let path = env::temp_dir().join(file);
+        let store = Store::open(&path, mode).expect("a new file");
+        let connection = &store.connection;
+        let value = connection.pragma_query_value(None, name, |row| row.get(0));
+        drop(store);
+        fs::remove_file(path).expect("the file");
+        value.expect("a setting")
+    }
+
+    #[test]
+    fn only_an_app_in_development_does_without_a_wal() {
+        let journal = |mode| setting("journal_mode", mode);
+        let named = |name: &str| Value::Text(name.to_owned());
+        assert_eq!(journal(RunMode::Development), named("delete"));
+        assert_eq!(journal(RunMode::Shipped), named("wal"));
+        assert_eq!(journal(RunMode::Test), named("wal"));
+    }
+
+    #[test]
+    fn only_a_shipped_app_waits_for_the_disk() {
+        let synchronous = |mode| setting("synchronous", mode);
+        assert_eq!(synchronous(RunMode::Development), Value::Integer(0));
+        assert_eq!(synchronous(RunMode::Shipped), Value::Integer(1));
+        assert_eq!(synchronous(RunMode::Test), Value::Integer(0));
+    }
+}

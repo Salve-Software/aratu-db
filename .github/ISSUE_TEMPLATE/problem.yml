@@ -1,0 +1,21 @@
+name: Problem
+description: Something does not work as it should
+body:
+  - type: textarea
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead. Leave out tokens and data of your users.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: The smallest code that shows it
+      description: A test with `Headless` is the best one, as it runs on any computer.
+      render: rust
+  - type: input
+    attributes:
+      label: Versions
+      description: aratu-db, Aratu, and the system of the phone or the computer
+      placeholder: aratu-db 0.1.0, Aratu 0.1.2, Android 16
+    validations:
+      required: true

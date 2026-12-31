@@ -1,0 +1,34 @@
+[package]
+name = "tasks"
+description = "Tasks in a database: a list without an end with a search, a filter and an order, and an editor."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.aratu]
+name = "Tasks"
+identifier = "dev.aratu.db.tasks"
+icon = "icon.svg"
+languages = ["en"]
+
+[package.metadata.aratu.launch]
+background = "#ffbd3a"
+dark-background = "#560d12"
+
+[[bin]]
+name = "tasks"
+test = false
+
+[dependencies]
+aratu = { workspace = true, features = ["components"] }
+aratu-db.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+aratu = { workspace = true, features = ["explorer"] }
+
+[lints]
+workspace = true
