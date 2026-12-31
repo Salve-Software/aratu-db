@@ -21,6 +21,10 @@ pub(crate) fn quoted_list<'a>(names: impl IntoIterator<Item = &'a str>) -> Strin
     names.join(", ")
 }
 
+pub(crate) fn text(text: &str) -> String {
+    format!("'{}'", text.replace('\'', "''"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -29,5 +33,6 @@ mod tests {
     fn quotes_in_a_name_are_escaped() {
         assert_eq!(quoted("a\"b"), "\"a\"\"b\"");
         assert_eq!(quoted_list(["a", "b"]), "\"a\", \"b\"");
+        assert_eq!(text("it's"), "'it''s'");
     }
 }
