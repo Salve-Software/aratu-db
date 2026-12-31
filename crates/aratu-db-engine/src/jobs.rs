@@ -4,7 +4,7 @@ use std::path::Path;
 use std::sync::mpsc::{Sender, channel};
 use std::thread;
 
-use crate::turns::Turns;
+use crate::turns::{Turns, can_reload};
 use crate::worker::Worker;
 
 pub(crate) type Migrations = Option<&'static [&'static str]>;
@@ -20,10 +20,10 @@ pub(crate) struct Jobs(Sender<Job>);
 impl Jobs {
     pub(crate) fn start(path: &Path, migrations: Migrations) -> Self {
         let (sender, received) = channel();
-        let path = path.to_owned();
+        let (path, can_reload) = (path.to_owned(), can_reload());
         let work = move || {
-            let turns = Turns::at(&path);
-            let mut worker = turns.take(|| Worker::open(&path, migrations));
+            let turns = Turns::at(&path, can_reload);
+            let mut worker = turns.take(|| Worker::open(&path, can_reload, migrations));
             while let Ok(job) = received.recv() {
                 turns.take(|| worker.run_burst(job, &received));
                 worker.answer();
