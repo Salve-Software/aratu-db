@@ -3,7 +3,7 @@
 use crate::schema::{ColumnKind, ColumnSchema, IndexSchema, RelationSchema, TableSchema};
 
 // Increase it when the same declaration has to produce other SQL. Every database is then migrated again.
-const ENGINE_REVISION: u8 = 1;
+const ENGINE_REVISION: u8 = 2;
 
 const OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
 const PRIME: u64 = 0x0100_0000_01b3;

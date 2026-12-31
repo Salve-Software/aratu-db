@@ -75,6 +75,12 @@ impl Database {
         self.texts(sql)
     }
 
+    pub(crate) fn plan(&self, query: &str) -> String {
+        let sql = format!("EXPLAIN QUERY PLAN {query}");
+        let steps = self.all(&sql, |row| row.get::<_, String>(3));
+        steps.join("\n")
+    }
+
     pub(crate) fn try_migrate(&self, table: TableSchema) -> Result<Vec<String>, String> {
         let table: &'static TableSchema = Box::leak(Box::new(table));
         let schema = Schema::new(Box::leak(Box::new([table])));

@@ -37,7 +37,7 @@ app → aratu-db → aratu-db-engine → aratu, SQLite
 **Data**
 
 - Values are parameters. No value of an app or of its user becomes part of the SQL.
-- A deleted row stays, with a `deleted_at`. No typed query finds it (ADR-0003).
+- A deleted row stays, with a `deleted_at`. No typed query finds it (ADR-0003), and each index tells which they are (ADR-0007).
 - A migration changes everything or nothing, and never deletes a column (ADR-0003).
 - A file of `aratu::database` opens with the same rows (ADR-0001).
 

@@ -7,22 +7,26 @@
 mod cases;
 mod engine;
 mod imports;
+mod indexes;
 mod opening;
 mod pages;
 mod queries;
 mod samples;
+mod sizes;
 mod tasks;
 
 use std::env;
 
 use aratu::{Headless, column};
 
-const PARTS: [Part; 5] = [
+const PARTS: [Part; 7] = [
     Part("engine", engine::run),
     Part("queries", |_| queries::run()),
     Part("pages", pages::run),
     Part("imports", imports::run),
     Part("opening", |_| opening::run()),
+    Part("sizes", sizes::run),
+    Part("indexes", indexes::run),
 ];
 
 struct Part(&'static str, fn(&mut Headless));

@@ -33,12 +33,12 @@ impl Samples {
         Self(samples.skip(warm_up).collect())
     }
 
-    fn median_in_microseconds(&mut self) -> f64 {
+    pub(crate) fn median_in_microseconds(mut self) -> f64 {
         self.0.sort_unstable();
         self.0[self.0.len() / 2].as_secs_f64() * 1e6
     }
 
-    pub(crate) fn print(mut self, name: &str) {
+    pub(crate) fn print(self, name: &str) {
         let median = self.median_in_microseconds();
         println!("{name:44} {:12} {median:9.2} µs", "");
     }
@@ -79,7 +79,7 @@ impl Pair {
         pair
     }
 
-    pub(crate) fn print(mut self, name: &str) {
+    pub(crate) fn print(self, name: &str) {
         let by_hand = self.by_hand.median_in_microseconds();
         let typed = self.typed.median_in_microseconds();
         let difference = (typed / by_hand - 1.0) * 100.0;

@@ -24,7 +24,12 @@ const SAMPLE_TITLES: [&str; 12] = [
 ];
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Table)]
-#[table(name = "tasks", index = [created_at], index = [is_done, created_at], index = [title])]
+#[table(
+    name = "tasks",
+    index = [created_at, title],
+    index = [is_done, created_at, title],
+    index = [title]
+)]
 pub(crate) struct Task {
     #[column(primary_key)]
     pub(crate) id: String,
