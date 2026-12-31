@@ -64,6 +64,20 @@ fn tasks_are_found_by_their_state_and_their_title() {
 }
 
 #[test]
+fn a_task_tells_when_it_was_changed() {
+    let mut app = open();
+    add(&mut app, "Milk");
+    app.advance(120.0);
+    app.tap("Finish Milk");
+    app.settle();
+    app.tap("Milk");
+    app.settle();
+    let known = ["Created", "Jan 15, 10:00", "Changed", "Jan 15, 10:02"];
+    let texts = app.read();
+    assert!(texts.windows(4).any(|texts| texts == known), "{texts:?}");
+}
+
+#[test]
 fn a_task_is_renamed_finished_and_deleted() {
     let mut app = open();
     add(&mut app, "Milk");
