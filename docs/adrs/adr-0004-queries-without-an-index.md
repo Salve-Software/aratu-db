@@ -13,8 +13,13 @@ runs on the JavaScript thread. Here queries run on the thread of the database, a
 
 ## Decision
 
-**Every query runs.** A development build prints a warning, once for each query, if it scans or sorts a table of 1,000 rows or
-more. The warning has the SQL and says which index to add.
+**Every query runs.** A development build prints a warning, once for each query, if a table has 1,000 rows or more and the query
+
+- scans it, or sorts all rows that it finds,
+- goes through all of an index and looks for a text that is only in the table,
+- or sorts 1,000 rows that have the same values in the index (ADR-0007).
+
+The warning has the SQL and says which index to add, or what to add to the one that there is.
 
 **SQLite decides what is slow.** The warning comes from `EXPLAIN QUERY PLAN`, so it knows every index and what each can do. A
 release build has none of this code.
@@ -33,8 +38,9 @@ release build has none of this code.
 
 ## Prior Art
 
-- [`EXPLAIN QUERY PLAN`](https://www.sqlite.org/eqp.html): `SCAN` and `USE TEMP B-TREE FOR ORDER BY` name the two problems.
+- [`EXPLAIN QUERY PLAN`](https://www.sqlite.org/eqp.html): `SCAN`, `USE TEMP B-TREE FOR ORDER BY` and `FOR LAST TERM OF ORDER BY`
+  name the problems.
 
 ## References
 
-- `crates/aratu-db/src/advice.rs`
+- `crates/aratu-db/src/advice.rs`, `crates/aratu-db/src/advice/problem.rs`
