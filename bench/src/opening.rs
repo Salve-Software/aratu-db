@@ -27,6 +27,7 @@ fn schema_with(count: usize) -> Schema {
                 is_unique: false,
             }],
             relations: &[],
+            clock: None,
             can_recreate: false,
         }))
     };

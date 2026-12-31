@@ -4,8 +4,8 @@ A database for apps made with Aratu. Its main boundary: **the engine runs SQL an
 runs no SQL.** The crate that apps use joins the two, and has what syncs behind a feature.
 
 ```
-app → aratu-db → aratu-db-sync → aratu-db-engine → aratu, SQLite
-               → aratu-db-core
+app → aratu-db → aratu-db-sync   → aratu-db-engine → aratu, SQLite
+               → aratu-db-studio → aratu-db-core
                → aratu-db-macros
 ```
 
@@ -14,6 +14,7 @@ app → aratu-db → aratu-db-sync → aratu-db-engine → aratu, SQLite
 | `aratu-db-engine` | SQLite on its own thread, live queries, pages, SQL by hand      | aratu, rusqlite      |
 | `aratu-db-core`   | the declaration of tables, migrations, and queries as SQL       | nothing              |
 | `aratu-db-sync`   | the queue, sessions, conflicts, tokens and REST, for any table  | aratu, core, engine  |
+| `aratu-db-studio` | what the Studio asks an app for, in a development build alone   | aratu, core, engine  |
 | `aratu-db-macros` | `#[derive(Table)]`, `#[derive(Row)]` and `#[derive(ColumnEnum)]` | syn, quote           |
 | `aratu-db`        | the typed API, which is all that an app depends on              | all of these         |
 | `bench/`          | the measurements                                                | aratu-db             |
@@ -54,4 +55,5 @@ app → aratu-db → aratu-db-sync → aratu-db-engine → aratu, SQLite
 
 - An app depends on `aratu-db` alone. Names of other crates do not appear in its code.
 - What can be checked by the compiler is checked by the compiler, with a message that says what to write instead.
-- An app does not pay for what it does not use: `sync` and `background` are features, which are off.
+- An app does not pay for what it does not use: `sync`, `background` and `studio` are features, which are off.
+- A release build has nothing of the Studio, also if the feature is on (ADR-0013).

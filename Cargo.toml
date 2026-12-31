@@ -16,6 +16,7 @@ aratu-db = { path = "crates/aratu-db" }
 aratu-db-core = { path = "crates/aratu-db-core" }
 aratu-db-engine = { path = "crates/aratu-db-engine" }
 aratu-db-macros = { path = "crates/aratu-db-macros" }
+aratu-db-studio = { path = "crates/aratu-db-studio" }
 aratu-db-sync = { path = "crates/aratu-db-sync" }
 foldhash = "0.2"
 proc-macro2 = "1"

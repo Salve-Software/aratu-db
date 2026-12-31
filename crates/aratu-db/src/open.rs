@@ -47,6 +47,17 @@ pub(crate) fn migrate(
     })
 }
 
+#[cfg(all(feature = "studio", debug_assertions))]
+pub(crate) fn show_in_studio(name: &str, database: &Database, schema: Schema) {
+    let is_a_test = aratu::from_outside(aratu::Headless::is_running);
+    if !is_a_test {
+        aratu_db_studio::start(database.clone(), name, schema.tables);
+    }
+}
+
+#[cfg(not(all(feature = "studio", debug_assertions)))]
+pub(crate) fn show_in_studio(_: &str, _: &Database, _: Schema) {}
+
 // The query fails in a new database, which does not have the table yet.
 fn is_migrated(tx: &mut Transaction<'_>, fingerprint: &str) -> bool {
     let count = tx.query::<i64>(IS_MIGRATED, (fingerprint,));

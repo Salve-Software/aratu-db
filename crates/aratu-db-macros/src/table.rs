@@ -143,6 +143,11 @@ impl<'a> Table<'a> {
         let indexes = index::schemas(self)?;
         let relations = self.columns.iter().filter_map(Column::relation);
         let can_recreate = self.attributes.can_recreate;
+        let clock = self.only("updated_at", |attributes| attributes.is_updated_at)?;
+        let clock = clock.map_or_else(
+            || quote!(::core::option::Option::None),
+            |Column { name, .. }| quote!(::core::option::Option::Some(#name)),
+        );
         Ok(quote! {
             ::aratu_db::macros::TableSchema {
                 name: #name,
@@ -150,6 +155,7 @@ impl<'a> Table<'a> {
                 columns: &[#(#columns),*],
                 indexes: &[#(#indexes),*],
                 relations: &[#(#relations),*],
+                clock: #clock,
                 can_recreate: #can_recreate,
             }
         })

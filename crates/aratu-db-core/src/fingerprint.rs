@@ -125,6 +125,7 @@ mod tests {
         columns: &[ID],
         indexes: &[],
         relations: &[],
+        clock: None,
         can_recreate: false,
     };
 

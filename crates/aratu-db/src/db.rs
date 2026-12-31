@@ -59,10 +59,11 @@ impl Db {
     /// start at once: they wait for the migration.
     pub fn open(name: &str, schema: Schema) -> Self {
         let database = Database::open_unversioned(name);
-        Self::open_with(database, schema, |_, tables| Ok(tables))
+        Self::open_with(name, database, schema, |_, tables| Ok(tables))
     }
 
     pub(crate) fn open_with(
+        name: &str,
         database: Database,
         schema: Schema,
         prepare: impl FnOnce(&mut aratu_db_engine::Transaction<'_>, Tables) -> Result<Tables, Error>
@@ -70,6 +71,7 @@ impl Db {
         + 'static,
     ) -> Self {
         let migration = open::migrate(&database, schema, prepare);
+        open::show_in_studio(name, &database, schema);
         let db = Self {
             database: signal(database),
             opening: signal(Opening::Underway),

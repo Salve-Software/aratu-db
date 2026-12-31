@@ -23,6 +23,7 @@ pub(crate) const PROJECTS: TableSchema = TableSchema {
     ],
     indexes: &[],
     relations: &[],
+    clock: None,
     can_recreate: false,
 };
 
@@ -50,6 +51,7 @@ pub(crate) const TASKS: TableSchema = TableSchema {
         column: "project_id",
         parent: "projects",
     }],
+    clock: Some("updated_at"),
     can_recreate: false,
 };
 

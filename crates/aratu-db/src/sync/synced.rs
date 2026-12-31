@@ -3,7 +3,6 @@
 use std::fmt;
 use std::marker::PhantomData;
 
-use aratu::Moment;
 use aratu_db_sync::{Remote, Rule, SyncedTable, TablePlan};
 
 use crate::{Clock, Column, Table};
@@ -95,12 +94,11 @@ impl<T: Table> IntoSynced for Synced<T> {
         let columns = T::SCHEMA.columns.iter().enumerate();
         let syncs = |name: &str| name != T::KEY.name && !only_here.contains(&name);
         let columns = columns.filter(|(_, column)| syncs(column.name));
-        let written_at = T::written_at(Moment::from_unix_millis(0));
         SyncedTable {
             plan: TablePlan {
                 schema: T::SCHEMA,
                 columns: columns.map(|(position, _)| position).collect(),
-                clock: written_at.map(|(name, _)| position::<T>(name)),
+                clock: T::SCHEMA.clock.map(position::<T>),
                 rule: self.rule,
                 sends_existing,
             },
