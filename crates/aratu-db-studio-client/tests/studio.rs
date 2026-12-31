@@ -81,7 +81,7 @@ impl Studio {
             Ok(())
         });
         let database = Database::open("app.db", SCHEMA);
-        aratu_db_studio::start(database.clone(), "app.db", &[&TASKS]);
+        aratu_db_studio_client::start(database.clone(), "app.db", &[&TASKS]);
         app.settle();
         Self {
             app,

@@ -56,5 +56,5 @@ is expected. An empty text is `NULL` where the column takes it.
 
 ## References
 
-- `crates/aratu-db-studio/`
+- `crates/aratu-db-studio-client/`
 - `scripts/test_studio.mjs`, which lets the published Studio look into an app

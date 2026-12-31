@@ -1,5 +1,5 @@
 [package]
-name = "aratu-db-studio"
+name = "aratu-db-studio-client"
 description = "Shows the database of an app that is being developed in a page of the browser."
 version.workspace = true
 edition.workspace = true

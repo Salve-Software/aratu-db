@@ -51,7 +51,7 @@ pub(crate) fn migrate(
 pub(crate) fn show_in_studio(name: &str, database: &Database, schema: Schema) {
     let is_a_test = aratu::from_outside(aratu::Headless::is_running);
     if !is_a_test {
-        aratu_db_studio::start(database.clone(), name, schema.tables);
+        aratu_db_studio_client::start(database.clone(), name, schema.tables);
     }
 }
 
