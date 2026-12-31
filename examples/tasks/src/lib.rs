@@ -29,7 +29,6 @@ pub fn run() -> Result<(), Error> {
 #[derive(Clone, Serialize, Deserialize)]
 enum Screen {
     Overview,
-    NewTask,
     Editor(String),
 }
 
@@ -38,7 +37,6 @@ fn app() -> Element {
     let screens = Stack::saved("screens", Screen::Overview);
     stack(screens, move |screen| match screen {
         Screen::Overview => overview::screen(db, screens),
-        Screen::NewTask => editor::new_task(db),
         Screen::Editor(id) => editor::screen(db, id),
     })
 }

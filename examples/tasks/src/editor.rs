@@ -1,23 +1,31 @@
-//! The screens for one task: a new one, and one that is there.
+//! What is written of a task: a new one in a sheet, and one that is there on a screen of its own.
 
-use aratu::components::{ButtonKind, button, card, list_row, page, text_field};
-use aratu::{Element, binding, column, go_back, show, signal};
+use aratu::prelude::*;
 use aratu_db::prelude::*;
 use aratu_db::{Live, Moment};
 
 use crate::task::{self, Task};
 
-pub(crate) fn new_task(db: Db) -> Element {
-    let title = signal(String::new());
-    let add = move || {
-        task::add(db, title.get_untracked().trim());
-        go_back();
-    };
+pub(crate) fn new_task(db: Db, is_open: Signal<bool>) -> Element {
+    let title = saved("new_title", String::new());
     let is_empty = move || title.with(|title| title.trim().is_empty());
-    page("New task")
-        .child(text_field(title).label("Title").placeholder("What to do"))
+    let add = move || {
+        if !is_empty() {
+            task::add(db, title.get_untracked().trim());
+            title.set(String::new());
+            is_open.set(false);
+        }
+    };
+    let field = text_field(title)
+        .label("Title")
+        .placeholder("What to do")
+        .focused(signal(true))
+        .on_submit(move |_| add());
+    scroll()
+        .gap(16.0)
+        .child(heading("New task"))
+        .child(field)
         .child(button("Add").on_tap(add).disabled(is_empty))
-        .into()
 }
 
 pub(crate) fn screen(db: Db, id: String) -> Element {

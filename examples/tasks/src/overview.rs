@@ -1,14 +1,10 @@
 //! The list of the tasks.
 
-use aratu::components::{
-    caption, empty_state, icon_button, icons, list_row, page, search_field, segmented, separator,
-    swipe_action, swipeable,
-};
-use aratu::{Element, Signal, Stack, column, number, saved, show};
+use aratu::prelude::*;
 use aratu_db::prelude::*;
 
-use crate::Screen;
 use crate::task::{self, Filter, Order, Task};
+use crate::{Screen, editor};
 
 const FILTERS: [(Filter, &str); 3] = [
     (Filter::All, "All"),
@@ -20,6 +16,7 @@ pub(crate) fn screen(db: Db, screens: Stack<Screen>) -> Element {
     let search = saved("search", String::new());
     let filter = saved("filter", 0);
     let is_by_title = saved("is_by_title", false);
+    let is_adding = saved("is_adding", false);
     let order = move || {
         if is_by_title.get() {
             Order::Title
@@ -52,7 +49,8 @@ pub(crate) fn screen(db: Db, screens: Stack<Screen>) -> Element {
             move || tasks.is_empty(),
             || empty_state("No tasks").into(),
         ))
-        .child(list.flex(1.0));
+        .child(list.flex(1.0))
+        .child(sheet(is_adding, move || editor::new_task(db, is_adding)));
     page("Tasks")
         .action(icons::DOWNLOAD, "Add 10,000 tasks", move || {
             task::add_samples(db);
@@ -60,9 +58,7 @@ pub(crate) fn screen(db: Db, screens: Stack<Screen>) -> Element {
         .action(icons::SORT, "Change the order", move || {
             is_by_title.update(|is_by_title| *is_by_title = !*is_by_title);
         })
-        .action(icons::ADD, "New task", move || {
-            screens.push(Screen::NewTask);
-        })
+        .action(icons::ADD, "New task", move || is_adding.set(true))
         .filled_by(content)
         .into()
 }

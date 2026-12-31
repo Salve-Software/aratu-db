@@ -1,5 +1,5 @@
 use aratu::Headless;
-use aratu::explorer::Explorer;
+use aratu::explorer::{self, Explorer, Phone};
 
 use super::run;
 use super::task::sample_title;
@@ -13,7 +13,6 @@ fn open() -> Headless {
 fn add(app: &mut Headless, title: &str) {
     app.tap("New task");
     app.settle();
-    app.tap("Title");
     app.type_text(title);
     app.tap("Add");
     app.settle();
@@ -36,6 +35,24 @@ fn a_new_task_is_the_first_one() {
     assert!(app.find("No tasks").is_none());
     assert_eq!(titles(&app), ["Bread", "Milk"]);
     assert!(app.find("2 open").is_some());
+}
+
+#[test]
+fn a_task_without_a_title_is_not_added() {
+    let mut app = open();
+    add(&mut app, "  ");
+    app.go_back();
+    app.settle();
+    assert!(app.find("No tasks").is_some());
+}
+
+#[test]
+fn a_task_can_be_added_on_a_phone_on_its_side() {
+    let mut app = open();
+    app.tap("New task");
+    Phone::OnItsSide.give_to(&mut app);
+    app.settle();
+    explorer::check(&mut app);
 }
 
 #[test]
@@ -109,6 +126,15 @@ fn a_list_of_many_tasks_loads_them_as_it_is_scrolled() {
     app.settle();
     let first = format!("Finish {}", sample_title(1));
     assert!(app.find(&first).is_some(), "the list is at its start");
+}
+
+#[test]
+fn a_new_task_is_seen_in_a_list_of_many() {
+    let mut app = open();
+    app.tap("Add 10,000 tasks");
+    app.settle();
+    add(&mut app, "Milk");
+    assert_eq!(titles(&app), ["Milk"]);
 }
 
 #[test]
