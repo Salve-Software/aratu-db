@@ -19,6 +19,8 @@ mod open;
 mod operand;
 mod order;
 mod select;
+#[cfg(feature = "sync")]
+mod sync;
 mod table;
 mod transaction;
 mod update;
@@ -26,8 +28,6 @@ mod update;
 #[cfg(doctest)]
 #[doc = include_str!("../../../README.md")]
 mod readme {}
-#[cfg(doctest)]
-mod refused;
 
 pub use aratu::Moment;
 pub use aratu_db_core::{Schema, Statement};
@@ -37,6 +37,10 @@ pub use aratu_db_engine::{
     Changes, Database, Error, Live, LiveParams, Pages, Params, Pending, Value,
 };
 pub use aratu_db_macros::{ColumnEnum, Row, Table};
+#[cfg(feature = "sync")]
+pub use aratu_db_sync::{
+    Call, Client, OAuth2, Report, SignIn, SyncError, TestServer, Tokens, When,
+};
 pub use assigned::IntoValue;
 pub use column::Column;
 pub use columns::Columns;
@@ -53,12 +57,22 @@ pub use order::Order;
 pub use select::Select;
 pub use select::after::After;
 pub use select::answer::Answer;
+#[cfg(feature = "sync")]
+pub use sync::Server;
+#[cfg(feature = "sync")]
+pub use sync::adapter::{Adapter, Pulled, Pushed};
+#[cfg(feature = "sync")]
+pub use sync::rest::Rest;
+#[cfg(feature = "sync")]
+pub use sync::synced::{IntoSynced, Synced};
 pub use table::{Row, Table};
 pub use transaction::Transaction;
 pub use update::{UnfilteredUpdate, Update};
 
 /// What most files of an app import.
 pub mod prelude {
+    #[cfg(feature = "sync")]
+    pub use crate::{Adapter, OAuth2, Rest, Server};
     pub use crate::{ColumnEnum, Db, Row, Table, infinite_list, tables};
 }
 

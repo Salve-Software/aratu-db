@@ -124,6 +124,7 @@ dependencies = [
  "aratu-db-core",
  "aratu-db-engine",
  "aratu-db-macros",
+ "aratu-db-sync",
  "serde",
  "serde_json",
 ]
