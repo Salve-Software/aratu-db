@@ -39,14 +39,17 @@ impl<T: Table, R: DeserializeOwned + Send + 'static, Extent> Select<T, R, Db, Ex
     pub fn count(self) -> Answer<i64, i64> {
         let (db, statement) = self.into_count();
         let Statement { sql, params } = with_current_values(statement);
-        Answer::new(db.query(sql, params), |counts| single(&counts))
+        Answer::new(db.query(sql, params), |counts| {
+            counts.first().copied().unwrap_or_default()
+        })
     }
 
-    /// Counts like `count`, and follows the table and the signals of the query. It is 0 until the first answer.
-    pub fn live_count(self) -> Memo<i64> {
+    /// Counts like `count`, and follows the table and the signals of the query. It is `None` until the rows are counted, which
+    /// a text shows as nothing.
+    pub fn live_count(self) -> Memo<Option<i64>> {
         let (db, statement) = self.into_count();
         let counts = follow(db, statement);
-        memo(move || counts.with(|counts| single(counts)))
+        memo(move || counts.with(|counts| counts.first().copied()))
     }
 }
 
@@ -97,8 +100,4 @@ fn follow<R: DeserializeOwned + Send + 'static>(db: Db, statement: Statement<Ope
         let params: Vec<_> = params.iter().map(Operand::get).collect();
         (Arc::clone(&sql), params)
     })
-}
-
-fn single(counts: &[i64]) -> i64 {
-    counts.first().copied().unwrap_or_default()
 }

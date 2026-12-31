@@ -113,6 +113,7 @@ fn a_slow_phone_never_says_that_there_are_no_tasks() {
     Headless::set_slow_disk(true);
     app.relaunch(run);
     assert!(titles(&app).is_empty() && app.find("No tasks").is_none());
+    assert!(app.find("0 open").is_none());
     app.settle();
     assert_eq!(titles(&app), ["Milk"]);
 }
