@@ -13,7 +13,9 @@
 | A migration                             | `crates/aratu-db-core/tests/migration/`, on a real database    |
 | The sync                                | `crates/aratu-db/tests/sync/`, with a `TestServer` in memory   |
 | The sync with a real server             | `scripts/test_server.py`, on a Mac, with the one of react-native-salve-db |
-| The Studio                              | `crates/aratu-db-studio-client/tests/`, by the messages of its page, and `scripts/test_studio.mjs` with the published one |
+| What the Studio asks an app             | `crates/aratu-db-studio-client/tests/`, by the messages of its page |
+| The program of the Studio               | `crates/aratu-db-studio/tests/studio.rs`, with real sockets     |
+| Its page                                | `crates/aratu-db-studio/tests/page/` for what it keeps and its SQL, and `scripts/test_studio.mjs`, which uses it with an app in Chrome |
 | A file of an older version              | `crates/aratu-db-engine/tests/files/`, which is never made anew |
 | The reload of an app during development | `scripts/test_reload.py`, on Android and in a simulator of iOS  |
 | All of it on iOS                        | `scripts/test_ios.py`, inside of the oldest iOS that is there  |
