@@ -10,6 +10,7 @@ mod fetching;
 mod http;
 mod random;
 mod recovering;
+mod reference;
 mod sending;
 mod state;
 mod taped;
