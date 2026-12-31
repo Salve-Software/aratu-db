@@ -114,6 +114,16 @@ class Release(unittest.TestCase):
         self.assertIn('`tag = "v0.1.2"`', page)
         self.assertNotIn("select rows", page)
 
+    def test_the_page_of_the_first_version_leads_to_the_readme(self):
+        for version in ("0.1.0-beta.1", "0.1.0"):
+            page = release.notes(Version.read(version))
+            self.assertIn(f"/blob/v{version}/README.md", page)
+            self.assertNotIn("select rows", page)
+        bring_out("0.1.0-beta.1")
+        commit("fix(engine): keep the rows")
+        self.assertIn("keep the rows", release.notes(Version.read("0.1.0-beta.2")))
+        self.assertNotIn("keep the rows", release.notes(Version.read("0.1.0")))
+
 
 if __name__ == "__main__":
     unittest.main()

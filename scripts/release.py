@@ -132,7 +132,9 @@ def branch(name=None):
 
 def news(version):
     earlier = [other for other in versions() if other.order < version.order and (version.beta is not None or other.beta is None)]
-    changes = changes_since(earlier[-1] if earlier else None)
+    if not earlier:
+        return f"The first version. The [README]({REPOSITORY}/blob/v{version}/README.md) tells what it does, and what is planned."
+    changes = changes_since(earlier[-1])
     line = lambda commit: "- " + (f"**{commit.part}**: " if commit.part else "") + f"{commit.subject} ({commit.id})"
     breaking = [commit for commit in changes if commit.breaks is not None]
     parts = []
