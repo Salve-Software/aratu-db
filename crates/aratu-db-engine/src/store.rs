@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use foldhash::quality::{FixedState, FoldHasher};
-use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
+use rusqlite::hooks::{AuthAction, AuthContext, Authorization, TransactionOperation};
 use rusqlite::types::ValueRef;
 use rusqlite::{Connection, Row, params_from_iter};
 use serde::de::DeserializeOwned;
@@ -34,6 +34,7 @@ pub struct Changes {
 struct Tables {
     read: BTreeSet<String>,
     written: BTreeSet<String>,
+    undoes: bool,
 }
 
 impl Tables {
@@ -43,6 +44,10 @@ impl Tables {
             AuthAction::Insert { table_name }
             | AuthAction::Update { table_name, .. }
             | AuthAction::Delete { table_name } => self.written.insert(table_name.to_owned()),
+            AuthAction::Transaction { operation } | AuthAction::Savepoint { operation, .. } => {
+                self.undoes |= operation == TransactionOperation::Rollback;
+                false
+            }
             _ => false,
         };
     }
@@ -74,6 +79,27 @@ pub(crate) struct Store {
     statements: HashMap<String, Rc<Tables>, FixedState>,
     changed: BTreeSet<String>,
     noted: Option<TablesRead>,
+    needed: Needed,
+}
+
+#[derive(Default)]
+struct Needed {
+    statements: HashMap<String, Vec<String>, FixedState>,
+    done: Vec<(String, Vec<String>)>,
+    is_on_hold: bool,
+}
+
+impl Needed {
+    fn is_for_any(&self, tables: &Tables) -> bool {
+        let mut written = tables.written.iter();
+        !self.statements.is_empty()
+            && !self.is_on_hold
+            && written.any(|table| self.statements.contains_key(table))
+    }
+
+    fn begin_again(&mut self) {
+        self.statements.extend(self.done.drain(..));
+    }
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -102,6 +128,7 @@ impl Store {
             statements: HashMap::default(),
             changed: BTreeSet::new(),
             noted: None,
+            needed: Needed::default(),
         })
     }
 
@@ -140,6 +167,20 @@ impl Store {
         Ok(tables)
     }
 
+    fn prepare_for_write(&mut self, tables: &Tables) -> Result<(), Error> {
+        for table in &tables.written {
+            let Some(statements) = self.needed.statements.remove(table) else {
+                continue;
+            };
+            for sql in &statements {
+                self.connection.execute_batch(sql)?;
+            }
+            self.needed.done.push((table.clone(), statements));
+        }
+        self.statements.clear();
+        Ok(())
+    }
+
     pub(crate) fn note_tables_read(&mut self, by: impl FnOnce(&mut Self)) -> TablesRead {
         self.noted = Some(TablesRead::default());
         by(self);
@@ -151,12 +192,19 @@ impl Store {
         sql: &str,
         run: impl FnOnce(&mut Connection) -> Result<R, Error>,
     ) -> Result<(R, bool), Error> {
-        let tables = self.tables_of(sql)?;
+        let mut tables = self.tables_of(sql)?;
+        if self.needed.is_for_any(&tables) {
+            self.prepare_for_write(&tables)?;
+            tables = self.tables_of(sql)?;
+        }
         if let Some(noted) = &mut self.noted {
             noted.add(&tables);
         }
         let before = self.connection.total_changes();
         let result = run(&mut self.connection)?;
+        if tables.undoes {
+            self.needed.begin_again();
+        }
         let has_changed = self.connection.total_changes() != before;
         let is_new_schema = tables.written.contains(SCHEMA_TABLE);
         if has_changed || is_new_schema {
@@ -229,9 +277,11 @@ impl Store {
         let result = catch_unwind(AssertUnwindSafe(|| run(&mut Transaction(self))));
         let result = result.unwrap_or(Err(Error::Panicked)).and_then(|result| {
             self.connection.execute_batch("COMMIT")?;
+            self.needed.done.clear();
             Ok(result)
         });
         if result.is_err() {
+            self.needed.begin_again();
             self.changed = changed_before;
             if !self.connection.is_autocommit() {
                 self.connection.execute_batch("ROLLBACK")?;
@@ -252,6 +302,24 @@ impl Transaction<'_> {
     /// Runs a statement that returns no rows.
     pub fn execute(&mut self, sql: &str, params: impl Into<Params>) -> Result<Changes, Error> {
         self.0.execute(sql, &params.into())
+    }
+
+    /// Keeps statements that run before the first write of a table, such as those that create its triggers. A table that is
+    /// only read does not pay for them.
+    pub fn before_first_write(&mut self, table: &str, statements: Vec<String>) {
+        let needed = &mut self.0.needed.statements;
+        needed.insert(table.to_owned(), statements);
+    }
+
+    /// Runs statements whose writes do not count as the first of a table.
+    pub fn without_preparation<R>(
+        &mut self,
+        run: impl FnOnce(&mut Self) -> Result<R, Error>,
+    ) -> Result<R, Error> {
+        let was_on_hold = std::mem::replace(&mut self.0.needed.is_on_hold, true);
+        let result = run(self);
+        self.0.needed.is_on_hold = was_on_hold;
+        result
     }
 
     /// Runs a query and returns its rows.
