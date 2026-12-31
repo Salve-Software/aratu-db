@@ -1,9 +1,10 @@
 //! Prepares a file for the sync, each time that it opens.
 
 use aratu_db_core::{
-    CREATE_QUEUE, CREATE_WRITER, QUEUE, SET_WRITER, create_triggers, queue_all_rows,
+    CREATE_QUEUE, CREATE_REPLACED, CREATE_WRITER, QUEUE, REPLACED, SET_WRITER, create_triggers,
+    has_row, queue_all_rows,
 };
-use aratu_db_engine::{Error, Transaction};
+use aratu_db_engine::{Error, Transaction, Value};
 
 use crate::discarded::{CREATE_DISCARDED, DISCARDED};
 use crate::plan::Plan;
@@ -29,14 +30,14 @@ pub(crate) fn prepare(
     tx.execute(CREATE_QUEUE, ())?;
     tx.execute(CREATE_DISCARDED, ())?;
     tx.execute(CREATE_WRITER, ())?;
+    prepare_replaced(tx, plan)?;
     if has_migrated {
         tx.execute(&format!("UPDATE {QUEUE} SET columns = -1"), ())?;
     }
     state::keep_first(tx, &Kept::Phone, phone)?;
     let known = state::tables_that_began(tx)?;
     for table in &plan.tables {
-        let clock = table.clock.map(|clock| table.schema.columns[clock].name);
-        let triggers = create_triggers(table.schema, &table.column_names(), clock);
+        let triggers = create_triggers(table.schema, &table.column_names(), table.schema.clock);
         tx.before_first_write(table.name(), triggers);
         if known.iter().any(|known| known == table.name()) {
             continue;
@@ -49,9 +50,28 @@ pub(crate) fn prepare(
     Ok(())
 }
 
+fn prepare_replaced(tx: &mut Transaction<'_>, plan: &Plan) -> Result<(), Error> {
+    tx.execute(CREATE_REPLACED, ())?;
+    let tables = plan.tables.iter();
+    tx.follow_replaced(tables.map(|table| has_row(table.schema)).collect());
+    let sql = format!("SELECT table_name, old_key, new_key FROM {REPLACED} ORDER BY id");
+    for (table, old, new) in tx.query::<(String, Value, Value)>(&sql, ())? {
+        if let Some(place) = plan.position(&table) {
+            tx.replace(place, old, new);
+        }
+    }
+    let sql = format!("DELETE FROM {REPLACED} WHERE id <= (SELECT max(id) - 1000 FROM {REPLACED})");
+    tx.execute(&sql, ()).map(drop)
+}
+
 pub(crate) fn reset(tx: &mut Transaction<'_>, plan: &Plan) -> Result<(), Error> {
+    tx.forget_replaced();
     without_queueing(tx, |tx| {
-        for name in plan.names_of_all.iter().chain(&[QUEUE, DISCARDED]) {
+        for name in plan
+            .names_of_all
+            .iter()
+            .chain(&[QUEUE, DISCARDED, REPLACED])
+        {
             tx.execute(&format!("DELETE FROM \"{name}\""), ())?;
         }
         let mut tables = plan.tables.iter();

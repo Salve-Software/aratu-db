@@ -27,6 +27,9 @@ fn rows_that_refer_to_a_row_get_its_new_key() {
     assert_eq!(database.texts("SELECT project_id FROM tasks"), ["7"]);
     let keys: Vec<_> = database.queue().into_iter().map(|entry| entry.1).collect();
     assert_eq!(keys, ["7", "t"]);
+    let kept = database
+        .texts("SELECT table_name || ' ' || old_key || ' ' || new_key FROM _aratu_db_replaced");
+    assert_eq!(kept, ["projects a 7"]);
 }
 
 #[test]

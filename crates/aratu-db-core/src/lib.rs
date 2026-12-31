@@ -26,6 +26,8 @@ pub use schema::{
 pub use seek::{Position, ranges_after};
 pub use statement::{Statement, update};
 pub use sync::keys::{children_of, queue_children, replace_key};
+pub use sync::keys_of_tables::{KeysOfTable, KeysOfTables};
 pub use sync::queue::{ALL_COLUMNS, CREATE_QUEUE, QUEUE, QueuedChange, column_bit, queue_all_rows};
+pub use sync::replaced::{CREATE_REPLACED, REPLACED, ReplacedKeys, has_row};
 pub use sync::triggers::{CREATE_WRITER, SET_WRITER, create_triggers};
 pub use sync::upsert::{delete_as_server, delete_row, upsert_columns};

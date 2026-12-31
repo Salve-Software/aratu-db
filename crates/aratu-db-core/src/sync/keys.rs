@@ -3,9 +3,10 @@
 use crate::quote::{quoted, text};
 use crate::schema::{RelationSchema, TableSchema};
 use crate::sync::queue::QUEUE;
+use crate::sync::replaced::REPLACED;
 
 /// Returns the statements that replace the key ?2 of a row by ?1: in its table, in those that refer to it, and in the queue. A
-/// row that has the new key already is the same one, fetched before the server had answered.
+/// row that has the new key already is the same one, fetched before the server had answered. The old key is kept.
 pub fn replace_key(tables: &[&TableSchema], table: &TableSchema) -> Vec<String> {
     let (name, key, as_text) = (
         quoted(table.name),
@@ -19,6 +20,7 @@ pub fn replace_key(tables: &[&TableSchema], table: &TableSchema) -> Vec<String> 
         format!("DELETE FROM {QUEUE} WHERE table_name = {as_text} AND row_key = ?1 AND ?1 <> ?2"),
         replace_in(table.name, table.primary_key),
         format!("UPDATE {QUEUE} SET row_key = ?1 WHERE table_name = {as_text} AND row_key = ?2"),
+        format!("INSERT INTO {REPLACED} (table_name, old_key, new_key) VALUES ({as_text}, ?2, ?1)"),
     ];
     statements.extend(children);
     statements

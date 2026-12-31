@@ -271,6 +271,10 @@ impl Remote for Rest {
         }
     }
 
+    fn replaces_keys(&self) -> bool {
+        !self.sends_keys
+    }
+
     fn current<'a>(&'a self, client: &'a Client, key: Value) -> Answer<'a, Current> {
         Box::pin(async move {
             let call = self.with_headers(client.get(&self.item_address(&key)));

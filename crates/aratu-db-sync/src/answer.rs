@@ -132,6 +132,7 @@ fn give_key(
     for sql in plan.replace_key(sent.table) {
         tx.execute(sql, (key.clone(), sent.key.clone()))?;
     }
+    tx.replace(sent.table, sent.key.clone(), key.clone());
     for (sql, columns) in plan.queue_children(sent.table) {
         tx.execute(sql, (key.clone(), *columns))?;
     }

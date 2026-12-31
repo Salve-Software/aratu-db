@@ -92,6 +92,8 @@ impl<T: Table> fmt::Debug for Pushed<T> {
 )]
 pub trait Adapter: Sized + 'static {
     type Table: Table;
+    /// Whether the server takes the keys of the app, so that no row gets another one later.
+    const KEEPS_KEYS: bool = false;
 
     /// Returns the rows that changed after the cursor of the page before. The first page has none.
     fn pull(
@@ -142,6 +144,10 @@ impl<A: Adapter> ByAdapter<A> {
 impl<A: Adapter> Remote for ByAdapter<A> {
     fn set_columns(&mut self, columns: &[usize]) {
         self.columns = columns.to_vec();
+    }
+
+    fn replaces_keys(&self) -> bool {
+        !A::KEEPS_KEYS
     }
 
     fn pull<'a>(

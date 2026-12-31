@@ -6,6 +6,7 @@ use crate::condition::Condition;
 use crate::ddl::DELETED_AT;
 use crate::quote::push_quoted;
 use crate::statement::Statement;
+use crate::sync::replaced::ReplacedKeys;
 
 const TYPICAL_LENGTH: usize = 160;
 
@@ -52,6 +53,7 @@ pub struct Query<P> {
     pub order: Vec<Order>,
     pub limit: Option<Count<P>>,
     pub offset: Option<Count<P>>,
+    pub keys: ReplacedKeys,
 }
 
 impl<P> Default for Query<P> {
@@ -61,6 +63,7 @@ impl<P> Default for Query<P> {
             order: Vec::new(),
             limit: None,
             offset: None,
+            keys: ReplacedKeys::default(),
         }
     }
 }
@@ -94,6 +97,7 @@ impl<P> Query<P> {
             order: self.order.clone(),
             limit: self.limit.as_ref().map(|limit| limit.map(change)),
             offset: self.offset.as_ref().map(|offset| offset.map(change)),
+            keys: self.keys.clone(),
         }
     }
 
@@ -105,7 +109,7 @@ impl<P> Query<P> {
         sql.push_str(columns);
         sql.push_str(" FROM ");
         push_quoted(&mut sql, table);
-        write_condition(self.condition, &mut sql, &mut params);
+        write_condition(self.condition, &self.keys, &mut sql, &mut params);
         write_order(&self.order, &mut sql);
         match (self.limit, self.offset) {
             (None, None) => {}
@@ -117,6 +121,7 @@ impl<P> Query<P> {
 
 pub(crate) fn write_condition<P>(
     condition: Option<Condition<P>>,
+    keys: &ReplacedKeys,
     sql: &mut String,
     params: &mut Vec<P>,
 ) {
@@ -125,7 +130,7 @@ pub(crate) fn write_condition<P>(
     sql.push_str(" IS NULL");
     if let Some(condition) = condition {
         sql.push_str(" AND ");
-        condition.write(sql, params);
+        condition.write(keys, sql, params);
     }
 }
 
@@ -176,6 +181,7 @@ mod tests {
             ],
             limit: Some(Count::Param(2)),
             offset: Some(Count::Param(3)),
+            keys: ReplacedKeys::default(),
         };
         let statement = query.into_statement("tasks", "\"id\"");
         let expected = "SELECT \"id\" FROM \"tasks\" WHERE \"deleted_at\" IS NULL AND \"is_open\" = ? \

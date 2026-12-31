@@ -1,6 +1,7 @@
 //! The conditions of a query, and how they are written as SQL.
 
 use crate::quote::push_quoted;
+use crate::sync::replaced::ReplacedKeys;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Comparison {
@@ -101,12 +102,12 @@ impl<P> Condition<P> {
     }
 
     // A list is a single parameter, so lists of any length share one prepared statement.
-    pub(crate) fn write(self, sql: &mut String, params: &mut Vec<P>) {
+    pub(crate) fn write(self, keys: &ReplacedKeys, sql: &mut String, params: &mut Vec<P>) {
         match self {
             Self::Compare(column, comparison, param) => {
                 push_quoted(sql, column);
                 sql.push_str(comparison.operator());
-                sql.push('?');
+                keys.push_value(sql, column);
                 params.push(param);
             }
             Self::CompareTuple(columns, comparison, values) => {
@@ -122,7 +123,8 @@ impl<P> Condition<P> {
             }
             Self::IsIn(column, param) => {
                 push_quoted(sql, column);
-                sql.push_str(" IN (SELECT value FROM json_each(?))");
+                sql.push_str(" IN ");
+                keys.push_values_of_list(sql, column);
                 params.push(param);
             }
             Self::IsNull(column) => {
@@ -133,11 +135,15 @@ impl<P> Condition<P> {
                 push_quoted(sql, column);
                 sql.push_str(" IS NOT NULL");
             }
-            Self::All(conditions) => write_joined(conditions, " AND ", "1", sql, params),
-            Self::Any(conditions) => write_joined(conditions, " OR ", "0", sql, params),
+            Self::All(conditions) => {
+                write_joined(conditions, [" AND ", "1"], keys, sql, params);
+            }
+            Self::Any(conditions) => {
+                write_joined(conditions, [" OR ", "0"], keys, sql, params);
+            }
             Self::Not(condition) => {
                 sql.push_str("NOT (");
-                condition.write(sql, params);
+                condition.write(keys, sql, params);
                 sql.push(')');
             }
         }
@@ -157,8 +163,8 @@ fn push_tuple(sql: &mut String, columns: &[&str], push: impl Fn(&mut String, &st
 
 fn write_joined<P>(
     conditions: Vec<Condition<P>>,
-    operator: &str,
-    if_empty: &str,
+    [operator, if_empty]: [&str; 2],
+    keys: &ReplacedKeys,
     sql: &mut String,
     params: &mut Vec<P>,
 ) {
@@ -171,7 +177,7 @@ fn write_joined<P>(
         if index > 0 {
             sql.push_str(operator);
         }
-        condition.write(sql, params);
+        condition.write(keys, sql, params);
     }
     sql.push(')');
 }
@@ -182,7 +188,7 @@ mod tests {
 
     fn written(condition: Condition<i32>) -> (String, Vec<i32>) {
         let (mut sql, mut params) = (String::new(), Vec::new());
-        condition.write(&mut sql, &mut params);
+        condition.write(&ReplacedKeys::default(), &mut sql, &mut params);
         (sql, params)
     }
 
