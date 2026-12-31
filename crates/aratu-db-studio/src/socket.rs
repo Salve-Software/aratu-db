@@ -1,6 +1,7 @@
-//! A socket that one thread reads. What is sent waits in a line for another one, so that nobody waits for who reads slowly.
+//! A socket that one thread reads. What is sent waits in a line for another one, so that nobody waits for who reads slowly. The one
+//! that reads writes too, as it answers a ping.
 
-use std::io::{self, ErrorKind, Read, Write};
+use std::io::{self, ErrorKind};
 use std::net::{Shutdown, TcpStream};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -12,15 +13,9 @@ use tungstenite::protocol::Role;
 use tungstenite::{Bytes, Error, Message, Utf8Bytes, WebSocket};
 
 use crate::request::Asked;
+use crate::wire::Wire;
 
 const PATIENCE: Duration = Duration::from_secs(20);
-
-// The thread that reads answers a ping, while the other one sends. A frame has a turn of its own, or two would mix.
-#[derive(Clone)]
-struct Wire {
-    stream: Arc<TcpStream>,
-    turn: Arc<Mutex<()>>,
-}
 
 pub(crate) struct Incoming {
     socket: WebSocket<Wire>,
@@ -41,24 +36,6 @@ pub(crate) fn open(stream: TcpStream, asked: Asked) -> Option<Incoming> {
 
 pub(crate) fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-impl Read for Wire {
-    fn read(&mut self, into: &mut [u8]) -> io::Result<usize> {
-        self.stream.as_ref().read(into)
-    }
-}
-
-impl Write for Wire {
-    fn write(&mut self, frames: &[u8]) -> io::Result<usize> {
-        let _turn = locked(&self.turn);
-        self.stream.as_ref().write_all(frames)?;
-        Ok(frames.len())
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
-    }
 }
 
 impl Incoming {
@@ -106,11 +83,8 @@ impl Outgoing {
 fn joined(stream: TcpStream, rest: Vec<u8>, patience: Duration) -> io::Result<Incoming> {
     stream.set_nodelay(true)?;
     stream.set_read_timeout(Some(patience))?;
-    let stream = Arc::new(stream);
-    let wire = Wire {
-        stream: Arc::clone(&stream),
-        turn: Arc::default(),
-    };
+    let wire = Wire::new(stream);
+    let stream = Arc::clone(&wire.stream);
     let (line, waiting) = mpsc::channel();
     let sends = wire.clone();
     thread::Builder::new().spawn(move || send_all(sends, waiting))?;

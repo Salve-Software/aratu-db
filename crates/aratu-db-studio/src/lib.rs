@@ -8,5 +8,6 @@ mod relay;
 mod request;
 mod socket;
 mod studio;
+mod wire;
 
 pub use studio::{PORT, Reach, Studio};
