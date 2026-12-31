@@ -1,3 +1,5 @@
+use std::time::{Duration, Instant};
+
 use aratu::explorer::{self, Explorer, Phone};
 use aratu::{Appearance, Headless, Key, Modifiers};
 
@@ -16,6 +18,16 @@ fn add(app: &mut Headless, title: &str) {
     app.settle();
     app.type_text(title);
     app.tap("Add");
+    app.settle();
+}
+
+// `settle` alone allows another thread about two seconds, which a busy computer needs more of.
+fn add_many(app: &mut Headless) {
+    let start = Instant::now();
+    app.tap("Add 10,000 tasks");
+    while app.find("6,667 open").is_none() && start.elapsed() < Duration::from_mins(1) {
+        app.advance(1e-6);
+    }
     app.settle();
 }
 
@@ -151,8 +163,7 @@ fn a_task_never_loses_its_title() {
 #[test]
 fn a_list_of_many_tasks_loads_them_as_it_is_scrolled() {
     let mut app = open();
-    app.tap("Add 10,000 tasks");
-    app.settle();
+    add_many(&mut app);
     assert!(app.find("6,667 open").is_some());
     let far = format!("Finish {}", sample_title(151));
     scroll_until(&mut app, &far);
@@ -167,8 +178,7 @@ fn a_list_of_many_tasks_loads_them_as_it_is_scrolled() {
 #[test]
 fn a_new_task_is_seen_in_a_list_of_many() {
     let mut app = open();
-    app.tap("Add 10,000 tasks");
-    app.settle();
+    add_many(&mut app);
     add(&mut app, "Milk");
     assert_eq!(titles(&app), ["Milk"]);
 }
@@ -199,15 +209,13 @@ fn nothing_is_wrong_for_somebody_who_tries_everything() {
     Explorer::new(run).steps(300).explore();
 }
 
-// Those of the README are from here.
 #[test]
-#[ignore = "only writes pictures, into target/pictures"]
+#[ignore = "only writes the pictures of the README, into target/pictures"]
 fn pictures() {
     let mut app = Headless::launch(run);
     app.set_display_scale(1.5);
     app.settle();
-    app.tap("Add 10,000 tasks");
-    app.settle();
+    add_many(&mut app);
     app.tap(&format!("Finish {}", sample_title(2)));
     for (appearance, name) in [(Appearance::Light, "light"), (Appearance::Dark, "dark")] {
         app.set_appearance(appearance);

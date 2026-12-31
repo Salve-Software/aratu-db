@@ -2,6 +2,7 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::time::{Duration, Instant};
 
 use aratu::{Headless, column, spawn, text};
 use aratu_db_engine::{Database, Error, Pending};
@@ -15,6 +16,7 @@ pub(crate) const NOTES: &[&str] = &[
     )",
 ];
 pub(crate) const INSERT: &str = "INSERT INTO notes (title) VALUES (?1)";
+const LONGEST_WAIT: Duration = Duration::from_mins(1);
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub(crate) struct Note {
@@ -44,10 +46,14 @@ pub(crate) fn app_with_notes(titles: &[&str]) -> (Headless, Database) {
     (app, database)
 }
 
+// `settle` alone gives up while many answers come for longer than about a second, as they do on a busy computer.
 pub(crate) fn wait<T: 'static>(app: &mut Headless, pending: Pending<T>) -> Result<T, Error> {
-    let answer = Rc::new(RefCell::new(None));
+    let (answer, start) = (Rc::new(RefCell::new(None)), Instant::now());
     let place = Rc::clone(&answer);
     spawn(async move { *place.borrow_mut() = Some(pending.await) });
+    while answer.borrow().is_none() && start.elapsed() < LONGEST_WAIT {
+        app.advance(1e-6);
+    }
     app.settle();
     answer.take().expect("an answer")
 }

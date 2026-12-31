@@ -11,6 +11,7 @@ use aratu::{Sender, WorkGuard};
 use crate::Error;
 use crate::follow::Run;
 use crate::jobs::{Job, Migrations};
+use crate::run_mode::RunMode;
 use crate::store::{SCHEMA_TABLE, Store, TablesRead};
 
 const LONGEST_BURST: Duration = Duration::from_millis(8);
@@ -47,8 +48,8 @@ pub(crate) struct Worker {
 }
 
 impl Worker {
-    pub(crate) fn open(path: &Path, migrations: Migrations) -> Self {
-        let store = Store::open(path).and_then(|mut store| {
+    pub(crate) fn open(path: &Path, mode: RunMode, migrations: Migrations) -> Self {
+        let store = Store::open(path, mode).and_then(|mut store| {
             if let Some(migrations) = migrations {
                 store.migrate(migrations)?;
             }

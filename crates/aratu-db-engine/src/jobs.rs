@@ -4,6 +4,7 @@ use std::path::Path;
 use std::sync::mpsc::{Sender, channel};
 use std::thread;
 
+use crate::run_mode::RunMode;
 use crate::turns::Turns;
 use crate::worker::Worker;
 
@@ -20,10 +21,10 @@ pub(crate) struct Jobs(Sender<Job>);
 impl Jobs {
     pub(crate) fn start(path: &Path, migrations: Migrations) -> Self {
         let (sender, received) = channel();
-        let path = path.to_owned();
+        let (path, mode) = (path.to_owned(), RunMode::current());
         let work = move || {
-            let turns = Turns::at(&path);
-            let mut worker = turns.take(|| Worker::open(&path, migrations));
+            let turns = Turns::at(&path, mode);
+            let mut worker = turns.take(|| Worker::open(&path, mode, migrations));
             while let Ok(job) = received.recv() {
                 turns.take(|| worker.run_burst(job, &received));
                 worker.answer();

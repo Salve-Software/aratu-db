@@ -7,13 +7,13 @@ use std::fs::File;
 use std::io;
 use std::path::Path;
 
-pub(crate) const CAN_RELOAD: bool = cfg!(debug_assertions);
+use crate::run_mode::RunMode;
 
 pub(crate) struct Turns(Option<File>);
 
 impl Turns {
-    pub(crate) fn at(database: &Path) -> Self {
-        if CAN_RELOAD {
+    pub(crate) fn at(database: &Path, mode: RunMode) -> Self {
+        if mode == RunMode::Development {
             Self::with_lock_beside(database)
         } else {
             Self(None)

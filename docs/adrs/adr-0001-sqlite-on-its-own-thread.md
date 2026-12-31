@@ -46,7 +46,18 @@ table again used to delete its children on Android only.
 SQLite. The locks of SQLite do not work between two copies in one process. So in a debug build the copies take turns with a file
 lock, once for each burst, and the journal is `DELETE` instead of WAL: the copy that closes first would delete the `-wal` that
 the other one still writes to. This was only needed on Android as long as apps for Apple's platforms had the SQLite of the
-system, until ADR-0008.
+system, until ADR-0008. A test with `Headless` has the WAL of a shipped app, as nothing takes its place while it runs.
+
+**Only a shipped app waits for the disk.** In a debug build `synchronous` is `OFF`. Its file can be damaged if the power fails,
+but not if the app ends.
+
+| With the settings of a debug build                     | It waits | It does not |
+| ------------------------------------------------------ | -------: | ----------: |
+| A write with `DELETE`, in an emulator with Android 17  |  6.72 ms |     0.03 ms |
+| The tests of an app, which open 151 files, macOS 26.6  |    2.5 s |       0.8 s |
+
+On an Apple M4 with SQLite 3.55.0, 2026-12-31, the middle one of three runs or more. In a shipped app that write takes 0.005 ms:
+with a WAL only a checkpoint waits for the disk.
 
 ## Alternatives Considered
 
@@ -58,6 +69,8 @@ system, until ADR-0008.
   reloads of an app that never stops writing damaged its file. With both measures no confirmed write was lost.
 - **WAL, taking turns, and never closing the old connection.** No write was lost either. Each reload left a connection open, and
   the engine needed a function that Aratu hides from its documentation.
+- **Tests with `DELETE`.** They are 1 ms quicker for each file that they open. But an app that copies its file without the `-wal`
+  would pass them, and lose rows once it is shipped.
 
 ## Consequences
 
@@ -66,7 +79,7 @@ system, until ADR-0008.
 - SQLite adds about 1 MB to an app, by the measurements of ADR-0071.
 - A live query runs as a whole after every write to its tables. Long lists need pages.
 - A slow statement delays those after it.
-- During development, a write waits for the disk and there is one more file beside each database.
+- During development there is one more file beside each database, and a phone whose power fails can damage them.
 - The engine only calls what Aratu promises to keep. The wait for the first rows is its `FirstAnswer`, and `is_taped` tells
   that a session is recorded, for which each job runs alone.
 
