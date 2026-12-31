@@ -29,6 +29,8 @@ mod update;
 #[cfg(doctest)]
 #[doc = include_str!("../../../README.md")]
 mod readme {}
+#[cfg(doctest)]
+mod refused;
 
 pub use aratu::Moment;
 pub use aratu_db_core::{Schema, Statement};

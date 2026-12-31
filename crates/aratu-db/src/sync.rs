@@ -4,6 +4,8 @@ pub(crate) mod account;
 pub(crate) mod adapter;
 pub(crate) mod discarded;
 pub(crate) mod on_database;
+#[cfg(doctest)]
+mod refused;
 pub(crate) mod rest;
 pub(crate) mod synced;
 pub(crate) mod unsent;
