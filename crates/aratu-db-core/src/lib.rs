@@ -6,6 +6,7 @@ mod condition;
 mod ddl;
 mod fingerprint;
 mod migration;
+mod new_key;
 mod query;
 mod quote;
 mod schema;
@@ -17,6 +18,7 @@ pub use condition::{Comparison, Condition};
 pub use ddl::DELETED_AT;
 pub use migration::existing::{Existing, ExistingColumn, ExistingObject};
 pub use migration::{MigrationError, plan_migration};
+pub use new_key::{new_number_key, new_text_key};
 pub use query::{Count, Order, Query};
 pub use schema::{
     ColumnKind, ColumnSchema, DefaultValue, IndexSchema, RelationSchema, Schema, TableSchema,
