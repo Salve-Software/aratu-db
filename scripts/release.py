@@ -97,7 +97,14 @@ def after(version, changes):
     return Version(major, minor, patch + 1, None)
 
 
+def aratu():
+    """How Cargo.toml names Aratu, as in `tag = "v0.1.2"`."""
+    return ARATU.search(pathlib.Path("Cargo.toml").read_text())["at"]
+
+
 def next_version(is_beta=False):
+    if not aratu().startswith("tag "):
+        return None, f"Aratu is named by `{aratu()}`, and an app would have to write the same"
     stable = last_stable()
     changes = changes_since(stable)
     if not changes:
@@ -140,10 +147,9 @@ def news(version):
 
 
 def notes(version):
-    aratu = ARATU.search(pathlib.Path("Cargo.toml").read_text())["at"]
     how = (
         f'## To use it\n\n```toml\naratu-db = {{ git = "{REPOSITORY}", tag = "v{version}" }}\n```\n\n'
-        f"An app has to take Aratu with the same words, or Cargo builds two of them: `{aratu}`."
+        f"An app has to take Aratu with the same words, or Cargo builds two of them: `{aratu()}`."
     )
     beta = "" if version.beta is None else f"This is a beta: what is new may still change before {version.stable}.\n\n"
     return f"{beta}{news(version)}\n\n{how}\n"
