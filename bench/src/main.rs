@@ -13,13 +13,14 @@ mod pages;
 mod queries;
 mod samples;
 mod sizes;
+mod sync;
 mod tasks;
 
 use std::env;
 
 use aratu::{Headless, column};
 
-const PARTS: [Part; 7] = [
+const PARTS: [Part; 8] = [
     Part("engine", engine::run),
     Part("queries", |_| queries::run()),
     Part("pages", pages::run),
@@ -27,6 +28,7 @@ const PARTS: [Part; 7] = [
     Part("opening", |_| opening::run()),
     Part("sizes", sizes::run),
     Part("indexes", indexes::run),
+    Part("sync", sync::run),
 ];
 
 struct Part(&'static str, fn(&mut Headless));

@@ -75,6 +75,19 @@ fn a_live_query_follows_a_trigger() {
 }
 
 #[test]
+fn a_live_query_follows_a_temporary_trigger_that_came_later() {
+    let (mut app, database) = app_with_notes(&["Milk"]);
+    let tags: Live<String> = database.live("SELECT name FROM tags", ());
+    database.execute(
+        "CREATE TEMP TRIGGER tagged AFTER INSERT ON main.notes BEGIN INSERT INTO tags VALUES (NEW.id, 'new'); END",
+        (),
+    );
+    database.execute(INSERT, ("Bread",));
+    app.settle();
+    assert_eq!(tags.get(), ["new"]);
+}
+
+#[test]
 fn a_live_query_follows_its_parameters() {
     let (mut app, database) = app_with_notes(&["Milk", "Bread"]);
     let search = signal(String::new());
@@ -176,6 +189,7 @@ fn live_with_keeps_the_rows_if_a_statement_fails() {
 fn a_live_query_recovers_once_its_table_exists() {
     let (mut app, database) = app_with_notes(&[]);
     let prices: Live<i64> = database.live("SELECT cents FROM prices", ());
+    app.settle();
     let error = prices.error();
     assert!(matches!(error, Some(Error::Sql(_))), "{error:?}");
     assert!(!prices.is_loading() && !prices.is_empty());

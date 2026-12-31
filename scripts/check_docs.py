@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Refuses links in the documentation that lead nowhere, and lines that are too long to read beside code."""
+"""Refuses links in the documentation that lead nowhere, lines that are too long to read beside code, and code in the guide that is
+in no example."""
 
 import pathlib
 import re
@@ -9,6 +10,9 @@ import sys
 LONGEST_LINE = 130
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 HEADING = re.compile(r"^#+ (.+)$", re.M)
+GUIDE = pathlib.Path("docs/GUIDE.md")
+RUST = re.compile(r"^```rust\n(.*?)^```$", re.M | re.S)
+LEFT_OUT = re.compile(r"^ *// …\n", re.M)
 
 
 def documents():
@@ -34,7 +38,29 @@ def problem_of(path, link):
     return None
 
 
+def is_in(code, block):
+    """Whether the code has the lines of the block, of which `// …` leaves some out."""
+    start = 0
+    for part in LEFT_OUT.split(block):
+        found = f"\n{code}".find(f"\n{part}", start)
+        if found < 0:
+            return False
+        start = found + len(part)
+    return True
+
+
+def invented_code(page, examples):
+    """The line of each block of Rust that no example has."""
+    text = page.read_text()
+    for block in RUST.finditer(text):
+        if not any(is_in(code, block[1]) for code in examples):
+            yield text.count("\n", 0, block.start()) + 1
+
+
 def problems():
+    examples = [path.read_text() for path in pathlib.Path("examples").glob("*/src/**/*.rs")]
+    for line in invented_code(GUIDE, examples):
+        yield f"{GUIDE}:{line}: no example has this code"
     for path in documents():
         is_code = False
         for number, line in enumerate(path.read_text().splitlines(), 1):

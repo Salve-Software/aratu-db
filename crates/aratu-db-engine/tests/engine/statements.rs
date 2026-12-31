@@ -30,6 +30,21 @@ fn a_transaction_returns_a_value() {
 }
 
 #[test]
+fn a_query_can_stop_after_some_rows() {
+    let (mut app, database) = app_with_notes(&["Milk", "Bread", "Butter"]);
+    let read = database.transaction(|tx| {
+        let endless =
+            "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT i FROM n";
+        let titles = "SELECT title FROM notes ORDER BY id";
+        Ok((
+            tx.query_some::<i64>(endless, (), 3)?,
+            tx.query_some::<String>(titles, (), 9)?.len(),
+        ))
+    });
+    assert_eq!(wait(&mut app, read), Ok((vec![1, 2, 3], 3)));
+}
+
+#[test]
 fn a_failed_transaction_changes_nothing() {
     let (mut app, database) = app_with_notes(&[]);
     let notes: Live<Note> = database.live("SELECT * FROM notes", ());

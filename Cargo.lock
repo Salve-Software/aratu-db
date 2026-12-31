@@ -87,6 +87,8 @@ dependencies = [
  "aratu-components",
  "aratu-dylib",
  "aratu-explorer",
+ "aratu-push",
+ "aratu-refresh",
  "aratu-system",
  "aratu-ui",
 ]
@@ -124,6 +126,8 @@ dependencies = [
  "aratu-db-core",
  "aratu-db-engine",
  "aratu-db-macros",
+ "aratu-db-studio",
+ "aratu-db-sync",
  "serde",
  "serde_json",
 ]
@@ -135,6 +139,7 @@ dependencies = [
  "aratu",
  "aratu-db",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -167,6 +172,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "aratu-db-studio"
+version = "0.0.0-dev"
+dependencies = [
+ "aratu",
+ "aratu-db-core",
+ "aratu-db-engine",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "aratu-db-sync"
+version = "0.0.0-dev"
+dependencies = [
+ "aratu",
+ "aratu-db-core",
+ "aratu-db-engine",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.27",
+]
+
+[[package]]
 name = "aratu-dev"
 version = "0.2.0"
 source = "git+https://github.com/Salve-Software/aratu?tag=v0.2.0#07ef916d5f39f0a13185865fdd1505ac1858e0bc"
@@ -178,6 +206,7 @@ source = "git+https://github.com/Salve-Software/aratu?tag=v0.2.0#07ef916d5f39f0a
 dependencies = [
  "aratu-components",
  "aratu-dev",
+ "aratu-refresh",
  "aratu-system",
  "aratu-ui",
  "libloading",
@@ -268,6 +297,39 @@ dependencies = [
 ]
 
 [[package]]
+name = "aratu-notifications"
+version = "0.2.0"
+source = "git+https://github.com/Salve-Software/aratu?tag=v0.2.0#07ef916d5f39f0a13185865fdd1505ac1858e0bc"
+dependencies = [
+ "aratu-android",
+ "aratu-metal",
+ "aratu-system",
+ "aratu-ui",
+ "block2 0.6.2",
+ "jni",
+ "objc2 0.6.5",
+ "objc2-foundation 0.3.2",
+]
+
+[[package]]
+name = "aratu-push"
+version = "0.2.0"
+source = "git+https://github.com/Salve-Software/aratu?tag=v0.2.0#07ef916d5f39f0a13185865fdd1505ac1858e0bc"
+dependencies = [
+ "aratu-android",
+ "aratu-metal",
+ "aratu-notifications",
+ "aratu-refresh",
+ "aratu-ui",
+ "block2 0.6.2",
+ "jni",
+ "objc2 0.6.5",
+ "objc2-foundation 0.3.2",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "aratu-raster"
 version = "0.2.0"
 source = "git+https://github.com/Salve-Software/aratu?tag=v0.2.0#07ef916d5f39f0a13185865fdd1505ac1858e0bc"
@@ -281,6 +343,22 @@ dependencies = [
 name = "aratu-reactive"
 version = "0.2.0"
 source = "git+https://github.com/Salve-Software/aratu?tag=v0.2.0#07ef916d5f39f0a13185865fdd1505ac1858e0bc"
+
+[[package]]
+name = "aratu-refresh"
+version = "0.2.0"
+source = "git+https://github.com/Salve-Software/aratu?tag=v0.2.0#07ef916d5f39f0a13185865fdd1505ac1858e0bc"
+dependencies = [
+ "aratu-android",
+ "aratu-metal",
+ "aratu-ui",
+ "block2 0.6.2",
+ "dispatch2",
+ "jni",
+ "objc2 0.6.5",
+ "objc2-foundation 0.3.2",
+ "serde",
+]
 
 [[package]]
 name = "aratu-render"
@@ -1792,6 +1870,16 @@ name = "presser"
 version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e8cf8e6a8aa66ce33f63993ffc4ea4271eb5b0530a9002db8455ea6050c77bfa"
+
+[[package]]
+name = "prices"
+version = "0.0.0-dev"
+dependencies = [
+ "aratu",
+ "aratu-db",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "proc-macro-crate"

@@ -4,9 +4,13 @@ use std::marker::PhantomData;
 use aratu::{Ignorable, Moment, Signal, signal, spawn};
 use aratu_db_core::Schema;
 use aratu_db_engine::{Changes, Database, Error, Live, LiveParams, Params, Pending};
+#[cfg(feature = "sync")]
+use aratu_db_sync::Syncing;
 use serde::de::DeserializeOwned;
 
-use crate::{Row, Select, Table, Transaction, UnfilteredDelete, Update, open};
+use crate::keys::Keys;
+use crate::open::{self, Tables};
+use crate::{Row, Select, Table, Transaction, UnfilteredDelete, Update};
 
 /// The database of an app. It is `Copy`, like a signal, so any closure can use it. Open it once, above the `stack`.
 ///
@@ -33,6 +37,9 @@ use crate::{Row, Select, Table, Transaction, UnfilteredDelete, Update, open};
 pub struct Db {
     database: Signal<Database>,
     opening: Signal<Opening>,
+    keys: Option<Signal<Keys>>,
+    #[cfg(feature = "sync")]
+    pub(crate) syncing: Signal<Option<Syncing>>,
     not_send: PhantomData<*const ()>,
 }
 
@@ -54,10 +61,26 @@ impl Db {
     /// start at once: they wait for the migration.
     pub fn open(name: &str, schema: Schema) -> Self {
         let database = Database::open_unversioned(name);
-        let migration = open::migrate(&database, schema);
+        Self::open_with(name, database, schema, None, |_, tables| Ok(tables))
+    }
+
+    pub(crate) fn open_with(
+        name: &str,
+        database: Database,
+        schema: Schema,
+        keys: Option<Keys>,
+        prepare: impl FnOnce(&mut aratu_db_engine::Transaction<'_>, Tables) -> Result<Tables, Error>
+        + Send
+        + 'static,
+    ) -> Self {
+        let migration = open::migrate(&database, schema, prepare);
+        open::show_in_studio(name, &database, schema);
         let db = Self {
             database: signal(database),
             opening: signal(Opening::Underway),
+            keys: keys.map(signal),
+            #[cfg(feature = "sync")]
+            syncing: signal(None),
             not_send: PhantomData,
         };
         spawn(async move {
@@ -83,12 +106,13 @@ impl Db {
 
     /// Starts a query on a table, or on some of its columns with a struct that derives `Row`.
     pub fn select<R: Row>(self) -> Select<R::Table, R, Self> {
-        Select::new(self, R::COLUMNS)
+        Select::new(self, R::COLUMNS, self.keys().of::<R::Table>())
     }
 
     /// Inserts a row, even if the result is not awaited. It fails if the primary key already exists.
     pub fn insert<T: Table>(self, row: T) -> Pending<Changes> {
-        self.database().execute(T::INSERT, row.into_values())
+        let sql = self.keys().insert::<T>().to_owned();
+        self.database().execute(sql, row.into_values())
     }
 
     /// Inserts all rows, or none of them if one fails.
@@ -98,7 +122,8 @@ impl Db {
 
     /// Inserts a row, or replaces the one with its primary key, even if that was deleted.
     pub fn upsert<T: Table>(self, row: T) -> Pending<Changes> {
-        self.database().execute(T::UPSERT, row.into_values())
+        let sql = self.keys().upsert::<T>().to_owned();
+        self.database().execute(sql, row.into_values())
     }
 
     /// Inserts or replaces all rows, or none of them if one fails.
@@ -121,9 +146,9 @@ impl Db {
         self,
         statements: impl FnOnce(&mut Transaction<'_, '_>) -> Result<A, Error> + Send + 'static,
     ) -> Pending<A> {
-        let now = Moment::now();
+        let (now, keys) = (Moment::now(), self.keys());
         self.database()
-            .transaction(move |tx| statements(&mut Transaction::new(tx, now)))
+            .transaction(move |tx| statements(&mut Transaction::new(tx, now, keys)))
     }
 
     /// Runs SQL that returns no rows, even if the result is not awaited.
@@ -162,6 +187,10 @@ impl Db {
                 handler();
             }
         });
+    }
+
+    pub(crate) fn keys(self) -> Keys {
+        self.keys.map_or_else(Keys::default, Signal::get_untracked)
     }
 
     /// Returns the database below this one, for code that takes a `Database`.

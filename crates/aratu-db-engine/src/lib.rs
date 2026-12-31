@@ -12,6 +12,7 @@ mod open_files;
 mod pages;
 mod pending;
 mod position;
+mod replaced;
 mod row;
 mod run_mode;
 mod store;

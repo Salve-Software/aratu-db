@@ -34,6 +34,8 @@ impl<T: Table, R: DeserializeOwned + Send + 'static, Extent: 'static> Select<T, 
         Extent: WithoutLimit,
     {
         self.advise_on_pages();
+        #[cfg(feature = "sync")]
+        self.executor.note_read::<T>();
         let database = self.executor.database();
         let query = move || PagedSelect::with_current_values(&self);
         database.pages(page.max(1) as usize, query)
@@ -59,6 +61,8 @@ impl Db {
         R: DeserializeOwned + Send + 'static,
         Extent: WithoutLimit + 'static,
     {
+        #[cfg(feature = "sync")]
+        self.note_read::<T>();
         self.database().pages(page.max(1) as usize, move || {
             let select = query();
             select.advise_on_pages();

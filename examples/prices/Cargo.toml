@@ -1,0 +1,31 @@
+[package]
+name = "prices"
+description = "A price list that syncs with a server: a sign-in, a list that works without a network, and a line that tells what waits."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.aratu]
+name = "Prices"
+identifier = "dev.aratu.db.prices"
+icon = "icon.svg"
+languages = ["en"]
+
+[package.metadata.aratu.android]
+permissions = ["android.permission.INTERNET"]
+
+[[bin]]
+name = "prices"
+test = false
+
+[dependencies]
+aratu = { workspace = true, features = ["components"] }
+aratu-db = { workspace = true, features = ["background", "studio"] }
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

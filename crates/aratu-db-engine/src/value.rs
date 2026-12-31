@@ -1,10 +1,12 @@
 //! The values of columns and parameters.
 
+mod deserialize;
+
 use aratu::{Date, Moment, Time};
 use rusqlite::ToSql;
 use rusqlite::types::{Assign, ValueRef};
 
-/// A value of a column or a parameter.
+/// A value of a column or a parameter. A row whose columns are not known is a `Vec<Value>`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub enum Value {
     #[default]

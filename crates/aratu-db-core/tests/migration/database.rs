@@ -35,6 +35,7 @@ pub(crate) const ITEMS: TableSchema = TableSchema {
     columns: &[ID, TITLE],
     indexes: &[],
     relations: &[],
+    clock: None,
     can_recreate: false,
 };
 
