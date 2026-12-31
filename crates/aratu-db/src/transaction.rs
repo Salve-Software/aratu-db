@@ -4,17 +4,23 @@ use aratu::Moment;
 use aratu_db_engine::{Changes, Error, Params, Value};
 use serde::de::DeserializeOwned;
 
+use crate::keys::Keys;
 use crate::{Row, Select, Table, UnfilteredDelete, Update};
 
 /// Statements that are applied together or not at all. It has the methods of `Db`, but they return their results at once.
 pub struct Transaction<'a, 'b> {
     inner: &'a mut aratu_db_engine::Transaction<'b>,
     now: Moment,
+    pub(crate) keys: Keys,
 }
 
 impl<'a, 'b> Transaction<'a, 'b> {
-    pub(crate) fn new(inner: &'a mut aratu_db_engine::Transaction<'b>, now: Moment) -> Self {
-        Self { inner, now }
+    pub(crate) fn new(
+        inner: &'a mut aratu_db_engine::Transaction<'b>,
+        now: Moment,
+        keys: Keys,
+    ) -> Self {
+        Self { inner, now, keys }
     }
 
     /// Returns when the transaction was requested, which its `updated_at` and `deleted_at` are set to.
@@ -23,11 +29,13 @@ impl<'a, 'b> Transaction<'a, 'b> {
     }
 
     pub fn select<R: Row>(&mut self) -> Select<R::Table, R, &mut Self> {
-        Select::new(self, R::COLUMNS)
+        let keys = self.keys.of::<R::Table>();
+        Select::new(self, R::COLUMNS, keys)
     }
 
     pub fn insert<T: Table>(&mut self, row: T) -> Result<Changes, Error> {
-        self.execute(T::INSERT, row.into_values())
+        let sql = self.keys.insert::<T>();
+        self.inner.execute(sql, row.into_values())
     }
 
     pub fn insert_all<T: Table>(&mut self, rows: impl IntoIterator<Item = T>) -> Result<(), Error> {
@@ -37,7 +45,8 @@ impl<'a, 'b> Transaction<'a, 'b> {
 
     /// Inserts a row, or replaces the one with its primary key, even if that was deleted.
     pub fn upsert<T: Table>(&mut self, row: T) -> Result<Changes, Error> {
-        self.execute(T::UPSERT, row.into_values())
+        let sql = self.keys.upsert::<T>();
+        self.inner.execute(sql, row.into_values())
     }
 
     pub fn upsert_all<T: Table>(&mut self, rows: impl IntoIterator<Item = T>) -> Result<(), Error> {

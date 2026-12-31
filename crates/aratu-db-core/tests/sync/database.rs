@@ -1,6 +1,6 @@
 use aratu_db_core::{
-    CREATE_QUEUE, CREATE_WRITER, ColumnKind, ColumnSchema, DefaultValue, Existing, RelationSchema,
-    SET_WRITER, Schema, TableSchema, create_triggers, plan_migration,
+    CREATE_QUEUE, CREATE_REPLACED, CREATE_WRITER, ColumnKind, ColumnSchema, DefaultValue, Existing,
+    RelationSchema, SET_WRITER, Schema, TableSchema, create_triggers, plan_migration,
 };
 use rusqlite::{Connection, params};
 
@@ -70,6 +70,7 @@ impl Database {
             run(&connection, sql);
         }
         run(&connection, CREATE_QUEUE);
+        run(&connection, CREATE_REPLACED);
         run(&connection, CREATE_WRITER);
         let triggers = create_triggers(&PROJECTS, &["name"], None);
         let triggers = triggers.into_iter();

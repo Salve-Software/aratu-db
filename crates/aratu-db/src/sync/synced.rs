@@ -101,6 +101,7 @@ impl<T: Table> IntoSynced for Synced<T> {
                 clock: T::SCHEMA.clock.map(position::<T>),
                 rule: self.rule,
                 sends_existing,
+                replaces_keys: true,
             },
             remote: self.remote,
             page,

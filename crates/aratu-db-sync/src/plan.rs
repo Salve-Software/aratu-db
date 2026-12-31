@@ -1,6 +1,8 @@
 //! The tables that sync, as the thread of the database needs them.
 
-use aratu_db_core::{TableSchema, children_of, column_bit, queue_children, replace_key};
+use aratu_db_core::{
+    KeysOfTables, TableSchema, children_of, column_bit, queue_children, replace_key,
+};
 use aratu_db_engine::Value;
 
 use crate::rule::Rule;
@@ -13,6 +15,7 @@ pub struct TablePlan {
     pub clock: Option<usize>,
     pub rule: Rule,
     pub sends_existing: bool,
+    pub replaces_keys: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -84,6 +87,15 @@ impl Plan {
             parents: parents.collect(),
             tables,
         }
+    }
+
+    pub(crate) fn keys_of_tables(&self, all: &[&'static TableSchema]) -> KeysOfTables {
+        let tables = self.tables.iter().enumerate();
+        let replaced = tables.filter(|(_, table)| table.replaces_keys);
+        let replaced: Vec<_> = replaced
+            .map(|(place, table)| (place, table.name()))
+            .collect();
+        KeysOfTables::new(all, &replaced)
     }
 
     pub(crate) fn parents(&self, table: usize) -> &[Parent] {

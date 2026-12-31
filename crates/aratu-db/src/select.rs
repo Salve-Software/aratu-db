@@ -9,7 +9,7 @@ mod pages;
 use std::borrow::Cow;
 use std::marker::PhantomData;
 
-use aratu_db_core::{Order as ColumnOrder, Position, Query, Statement};
+use aratu_db_core::{Order as ColumnOrder, Position, Query, ReplacedKeys, Statement};
 use aratu_db_engine::Value;
 
 use crate::marker::{Limited, Unlimited};
@@ -29,10 +29,13 @@ pub struct Select<T, R, Executor, Extent = Unlimited> {
 }
 
 impl<T: Table, R, Executor> Select<T, R, Executor> {
-    pub(crate) fn new(executor: Executor, columns: &'static str) -> Self {
+    pub(crate) fn new(executor: Executor, columns: &'static str, keys: ReplacedKeys) -> Self {
         Self {
             executor,
-            query: Query::default(),
+            query: Query {
+                keys,
+                ..Query::default()
+            },
             columns: Cow::Borrowed(columns),
             row: PhantomData,
             extent: PhantomData,
@@ -100,6 +103,7 @@ impl<T: Table, R, Executor, Extent> Select<T, R, Executor, Extent> {
     fn into_count(self) -> (Executor, Statement<Operand>) {
         let query = Query {
             condition: self.query.condition,
+            keys: self.query.keys,
             ..Query::default()
         };
         (self.executor, query.into_statement(T::NAME, COUNT))

@@ -13,6 +13,7 @@ use aratu_db_core::Schema;
 use aratu_db_engine::Database;
 use aratu_db_sync::{BEFORE, Report, SyncError, Syncing};
 
+use crate::keys::Keys;
 use crate::open::Tables;
 use crate::{Db, Error, Server, Table};
 
@@ -57,7 +58,8 @@ impl Db {
         let Server { server } = server;
         let started = server.start(database.clone(), schema.tables, name, file, phone);
         let (syncing, preparation) = started;
-        let db = Self::open_with(name, database, schema, move |tx, tables| {
+        let keys = Some(Keys::new(syncing.keys()));
+        let db = Self::open_with(name, database, schema, keys, move |tx, tables| {
             preparation.run(tx, tables == Tables::MayDiffer)?;
             Ok(Tables::MayDiffer)
         });

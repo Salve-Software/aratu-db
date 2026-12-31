@@ -11,6 +11,7 @@ mod http;
 mod random;
 mod recovering;
 mod reference;
+mod replaced_keys;
 mod sending;
 mod state;
 mod taped;

@@ -18,6 +18,7 @@ fn query(condition: Option<Condition<Value>>, order: &[&'static str]) -> Query<V
         order: order.iter().map(by).collect(),
         limit: Some(Count::Fixed(31)),
         offset: None,
+        ..Query::default()
     }
 }
 

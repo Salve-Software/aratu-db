@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use aratu::{Moment, Reply, now};
-use aratu_db_core::TableSchema;
+use aratu_db_core::{KeysOfTables, TableSchema};
 use aratu_db_engine::{Database, Error, Pending, Transaction, Value};
 
 use crate::account::{Account, OAuth2, SignIn, Tokens};
@@ -37,11 +37,14 @@ pub struct Server {
 
 /// The sync of an open database.
 #[derive(Clone)]
-pub struct Syncing(Rc<Engine>);
+pub struct Syncing {
+    engine: Rc<Engine>,
+    keys: Arc<KeysOfTables>,
+}
 
 impl PartialEq for Syncing {
     fn eq(&self, other: &Self) -> bool {
-        Rc::ptr_eq(&self.0, &other.0)
+        Rc::ptr_eq(&self.engine, &other.engine)
     }
 }
 
@@ -76,6 +79,7 @@ impl Server {
 
     pub fn add_table(&mut self, mut table: SyncedTable) {
         table.remote.set_columns(&table.plan.columns);
+        table.plan.replaces_keys = table.remote.replaces_keys();
         self.tables.push(table);
     }
 
@@ -102,8 +106,9 @@ impl Server {
             plan: Arc::clone(&plan),
             phone,
         };
+        let keys = Arc::new(plan.keys_of_tables(all));
         let engine = Engine::start(database, plan, client, sources, file, self.when);
-        (Syncing(engine), preparation)
+        (Syncing { engine, keys }, preparation)
     }
 }
 
@@ -133,93 +138,98 @@ impl Preparation {
 impl Syncing {
     /// Begins to sync when it is time for it. The tables have to be there by then.
     pub fn follow(&self) {
-        Triggers::follow(&self.0);
+        Triggers::follow(&self.engine);
     }
 
     /// Sends and fetches all tables. The result comes with the end of the session.
     pub fn sync_all(&self) -> Reply<Result<Report, SyncError>> {
-        self.0.ask(self.0.order_for_all(true))
+        self.engine.ask(self.engine.order_for_all(true))
     }
 
     /// Sends and fetches one table, or returns `None` if it does not sync.
     pub fn sync(&self, table: &str) -> Option<Reply<Result<Report, SyncError>>> {
-        let tables = vec![self.0.plan.position(table)?];
-        Some(self.0.ask(Order {
+        let tables = vec![self.engine.plan.position(table)?];
+        Some(self.engine.ask(Order {
             tables,
-            ..self.0.order_for_all(true)
+            ..self.engine.order_for_all(true)
         }))
     }
 
     /// Sends and fetches as much as is possible in a time.
     pub fn sync_for(&self, longest: Duration) -> Reply<Result<Report, SyncError>> {
-        self.0.ask(Order {
+        self.engine.ask(Order {
             until: Some(now() + longest),
-            ..self.0.order_for_all(false)
+            ..self.engine.order_for_all(false)
         })
     }
 
     /// Fetches a table that a screen reads, if that was not done for a while.
     pub fn note_read(&self, table: &str) {
-        let Some(place) = self.0.plan.position(table) else {
+        let Some(place) = self.engine.plan.position(table) else {
             return;
         };
-        let since_asked = self.0.asked_at(place).map(Moment::elapsed);
-        if self.0.triggers.is_old(since_asked) && !self.0.is_asked_to_fetch(place) {
-            drop(self.0.ask(Order {
+        let since_asked = self.engine.asked_at(place).map(Moment::elapsed);
+        if self.engine.triggers.is_old(since_asked) && !self.engine.is_asked_to_fetch(place) {
+            drop(self.engine.ask(Order {
                 tables: vec![place],
-                ..self.0.order_for_all(false)
+                ..self.engine.order_for_all(false)
             }));
         }
     }
 
     /// Returns whether a session runs. Reactive.
     pub fn is_running(&self) -> bool {
-        self.0.is_running.get()
+        self.engine.is_running.get()
     }
 
     /// Returns how the last session ended. Reactive.
     pub fn last(&self) -> Option<Ended> {
-        self.0.last.get()
+        self.engine.last.get()
     }
 
     /// Returns when all tables were fetched for the last time. Reactive.
     pub fn synced_at(&self) -> Option<Moment> {
-        self.0.synced_at.get()
+        self.engine.synced_at.get()
     }
 
     /// Tries at once what the server refused.
     pub fn retry(&self) -> Reply<Result<Report, SyncError>> {
-        drop(self.0.database.transaction(queue::forget_refusals));
+        drop(self.engine.database.transaction(queue::forget_refusals));
         self.sync_all()
     }
 
     /// Forgets a change that waits, and takes the row as the server has it. A row that only the app has is deleted.
     pub async fn give_up(&self, table: &str, key: Value) -> Result<(), SyncError> {
-        let Some(place) = self.0.plan.position(table) else {
+        let Some(place) = self.engine.plan.position(table) else {
             return Ok(());
         };
-        give_up::give_up(&self.0, place, key).await
+        give_up::give_up(&self.engine, place, key).await
     }
 
     /// Deletes all rows of the app, what waits, and the tokens. The next session fetches everything again.
     pub fn reset(&self) -> Pending<()> {
         self.sign_out();
-        self.0.forget_sessions();
-        let plan = Arc::clone(&self.0.plan);
-        self.0
+        self.engine.forget_sessions();
+        let plan = Arc::clone(&self.engine.plan);
+        self.engine
             .database
             .transaction(move |tx| setup::reset(tx, &plan))
     }
 
+    /// Returns by which columns a row is found with a key that it had before.
+    pub fn keys(&self) -> &Arc<KeysOfTables> {
+        &self.keys
+    }
+
     fn account(&self) -> Option<&Account> {
-        self.0.client.account()
+        self.engine.client.account()
     }
 
     /// Keeps the tokens of a user who signed in, and syncs.
     pub fn sign_in(&self, tokens: &Tokens) {
         if let Some(account) = self.account() {
             account.sign_in(tokens);
-            drop(self.0.ask(self.0.order_for_all(false)));
+            drop(self.engine.ask(self.engine.order_for_all(false)));
         }
     }
 

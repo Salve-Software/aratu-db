@@ -75,6 +75,7 @@ struct ByNumber;
 
 impl Adapter for ByNumber {
     type Table = Task;
+    const KEEPS_KEYS: bool = true;
 
     async fn pull(
         &self,

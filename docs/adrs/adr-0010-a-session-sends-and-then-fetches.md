@@ -26,6 +26,11 @@ circle are sent with `null` at that place, and completed by a second request.
 **The key of the server replaces that of the app**, also in the rows that refer to it. `new_key()` makes one that no other phone
 has: a UUID for a text, and a number below zero for a server that counts.
 
+**A row is still found by the key that it had before.** It gets the one of the server a second after it was made, and by then
+its screen is open. So a typed statement marks its keys, as `?@2` for those of the third table, and the engine gives SQLite the
+key that counts now. An open screen shows its row, changes it, and adds others that refer to it. If a new row has got such a key
+again, it is the key of the new row. The last 1,000 are kept in the file, for a screen that the phone restores.
+
 **A new row that is sent again has the same `Idempotency-Key`**, with the phone, the row and the time. A server that knows the
 header does not make it twice. One that does not can take the key of the app instead, by `with_keys()`.
 
@@ -70,6 +75,11 @@ Each of these can be turned off by `When`.
 - **A connection that stays open**, by which the server tells of changes. Few servers have one, and a phone closes it with the
   app. It could begin a session, as a push does.
 - **Ending the session at the first row that is refused.** One wrong row would hold up all the others for ever.
+- **Keeping the key of the app, and that of the server beside it.** Nothing would change on the phone that made a row. But a
+  link, a push and another request have the key of the server, and that phone alone would not know it.
+- **Looking up a replaced key in the SQL.** A table that the statement reads took 5,600 instructions for each key, which is 10% of
+  an update, and a function that SQLite calls 1,500. Before the statement runs it takes about 500, and nothing at all in an app
+  without a sync.
 
 ## Consequences
 
@@ -79,6 +89,8 @@ Each of these can be turned off by `When`.
   be away. What it deletes without a trace stays on the phones.
 - A server without `Idempotency-Key` that also gives the keys can get a new row twice, if its answer is lost on the way.
 - The rows of the last ten seconds are fetched again. They are not written if nothing about them is new.
+- A row of a list whose key changes is another row for `list_of`, so a field in it loses the focus. An app that makes its keys
+  itself, with `with_keys()`, has none of this. A new server should take them.
 
 ## Prior Art
 

@@ -42,6 +42,11 @@ pub trait Remote: 'static {
         change: &'a Outgoing,
     ) -> Answer<'a, Option<ServerRow>>;
 
+    /// Returns whether the server gives new rows other keys than the app did.
+    fn replaces_keys(&self) -> bool {
+        true
+    }
+
     /// Returns one row as the server has it, for a change that the user gives up.
     fn current<'a>(&'a self, client: &'a Client, key: Value) -> Answer<'a, Current> {
         let _ = (client, key);

@@ -14,16 +14,18 @@ use crate::setup::without_queueing;
 use crate::state::{self, Kept};
 
 pub(crate) async fn give_up(engine: &Engine, place: usize, key: Value) -> Result<(), SyncError> {
-    let (name, wanted) = (engine.plan.tables[place].name(), key.clone());
-    let entry = engine
-        .database
-        .transaction(move |tx| queue::of_row(tx, name, &wanted));
+    let name = engine.plan.tables[place].name();
+    let entry = engine.database.transaction(move |tx| {
+        let current = tx.current(place, key)?;
+        queue::of_row(tx, name, &current)
+    });
     let Some(entry) = entry.await? else {
         return Ok(());
     };
     let current = if entry.change() == QueuedChange::Insert {
         Current::Gone
     } else {
+        let key = entry.key.clone();
         engine.source(place).current(&engine.client, key).await?
     };
     let is_unknown = current == Current::Unknown;
