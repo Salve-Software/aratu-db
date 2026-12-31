@@ -30,7 +30,7 @@ const CASES: [Case; 20] = [
     Case("load the next page of 50", 190, load_pages),
     Case("insert a row that syncs", 20_000, synced::insert_rows),
     Case("update a row that syncs", 20_000, synced::update_rows),
-    Case("send a row to a server", 2_000, synced::send_rows),
+    Case("send a row to a server", 500, synced::send_rows),
     Case("fetch 100 rows of a server", 200, synced::fetch_rows),
 ];
 
