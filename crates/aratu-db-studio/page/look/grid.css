@@ -1,0 +1,257 @@
+/* The card with rows, its headings and its cells. */
+
+.card {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.card > footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 6px 10px 6px 18px;
+  border-top: 1px solid var(--border);
+}
+
+.pages {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+span.pages {
+  padding-right: 8px;
+}
+
+.nothing {
+  padding: 44px 24px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.grid {
+  min-height: 0;
+  overflow: auto;
+  outline: none;
+  scroll-padding: 42px 80px 0 46px;
+}
+
+.grid table {
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.grid th {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  height: 42px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.grid .heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  padding: 0 14px;
+  font-weight: 700;
+}
+
+.grid th small {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.grid th .icon {
+  color: light-dark(#e08600, #ffb03a);
+}
+
+.grid th[aria-sort] span {
+  color: var(--accent);
+}
+
+.grid th[data-number] .heading {
+  justify-content: flex-end;
+}
+
+.grid tr {
+  background: var(--surface);
+}
+
+.grid tbody tr:hover {
+  background: light-dark(#fffaf2, #381119);
+}
+
+.grid tbody tr[data-selected] {
+  background: var(--selected);
+}
+
+.grid td {
+  position: relative;
+  max-width: 340px;
+  height: 37px;
+  padding: 0 14px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+  font: 13px/1.3 var(--code);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.grid tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.grid td[data-number] {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.grid td[data-key] {
+  color: var(--muted);
+}
+
+.grid tr[data-deleted] td {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.grid td[data-edited] {
+  background: var(--changed);
+}
+
+.grid td[data-active] {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.grid:focus td[data-active],
+.grid:focus-within td[data-active] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.grid td[data-active]:has(.editor) {
+  overflow: visible;
+  box-shadow: none;
+  color: transparent;
+}
+
+.grid td > :not(.editor):has(~ .editor) {
+  visibility: hidden;
+}
+
+.null {
+  color: var(--muted);
+  opacity: 0.62;
+}
+
+.rest {
+  width: 100%;
+}
+
+.grid td.of-row,
+.grid th.is-first {
+  position: sticky;
+  z-index: 1;
+  background: inherit;
+}
+
+.grid th.is-first {
+  z-index: 3;
+}
+
+.grid .of-row.is-first {
+  left: 0;
+  width: 46px;
+  min-width: 46px;
+  padding: 0 0 0 16px;
+}
+
+/* It is over the values that reach below it, so it only shows for the row in use. */
+.grid td.is-last {
+  right: 0;
+  padding: 0;
+  overflow: visible;
+  background: none;
+}
+
+.grid tr:hover td.is-last,
+.grid td.is-last:focus-within {
+  background: inherit;
+}
+
+.grid td.is-last::before {
+  content: '';
+  position: absolute;
+  inset: 0 100% 0 -28px;
+  background: inherit;
+  mask: linear-gradient(to right, transparent, #000);
+}
+
+.grid td.is-last > div {
+  display: flex;
+  padding: 0 8px 0 2px;
+  opacity: 0;
+}
+
+.grid tr:hover td.is-last > div,
+.grid td.is-last > div:focus-within {
+  opacity: 1;
+}
+
+.editor {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  left: 0;
+  min-width: 100%;
+  max-width: 480px;
+  min-height: 100%;
+  max-height: 240px;
+  padding: 9.5px 14px;
+  field-sizing: content;
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 8px 26px var(--shade);
+  color: var(--text);
+  font: 13px/1.35 var(--code);
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+  resize: none;
+  white-space: pre-wrap;
+}
+
+.sql {
+  flex: none;
+  height: 190px;
+  padding: 16px 18px;
+  border-radius: var(--radius);
+  font: 14px/1.6 var(--code);
+  resize: vertical;
+}
+
+.result-error {
+  padding: 14px 18px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+  font: 600 13.5px/1.5 var(--code);
+  white-space: pre-wrap;
+}

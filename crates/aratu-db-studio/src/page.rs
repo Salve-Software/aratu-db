@@ -10,6 +10,7 @@ macro_rules! files {
 }
 
 const FILES: &[(&str, &[u8])] = files![
+    "bars.js",
     "check.js",
     "claw.js",
     "claw/blade.svg",
@@ -22,6 +23,7 @@ const FILES: &[(&str, &[u8])] = files![
     "connection.js",
     "device.js",
     "edits.js",
+    "grid.js",
     "icon.js",
     "icon.png",
     "index.html",
@@ -31,13 +33,19 @@ const FILES: &[(&str, &[u8])] = files![
     "look/claw.css",
     "look/colors.css",
     "look/gabarito.woff2",
+    "look/grid.css",
     "look/page.css",
     "look/parts.css",
     "menu.js",
+    "row-panel.js",
+    "row.js",
     "rows.js",
     "shell.js",
     "statements.js",
+    "table-list.js",
+    "table-view.js",
     "tables.js",
+    "toolbar.js",
 ];
 const HEADERS: &str = "Cache-Control: no-store\r\n\
     Connection: close\r\n\
