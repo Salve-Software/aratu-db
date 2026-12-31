@@ -62,6 +62,8 @@ pub use sync::Server;
 #[cfg(feature = "sync")]
 pub use sync::adapter::{Adapter, Pulled, Pushed};
 #[cfg(feature = "sync")]
+pub use sync::discarded::{Discarded, Unreadable, Winner};
+#[cfg(feature = "sync")]
 pub use sync::on_database::Session;
 #[cfg(feature = "sync")]
 pub use sync::rest::Rest;
