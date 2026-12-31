@@ -65,7 +65,7 @@ fn create(table: &TableSchema) -> Vec<String> {
     statements
 }
 
-fn value_for_existing_rows(column: &ColumnSchema) -> Option<String> {
+pub(crate) fn value_for_existing_rows(column: &ColumnSchema) -> Option<String> {
     let default = column.default.map(|default| (default.literal)());
     default.or_else(|| column.zero.map(str::to_owned))
 }

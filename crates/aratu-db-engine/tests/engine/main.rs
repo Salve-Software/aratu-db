@@ -3,6 +3,7 @@
 mod app;
 mod compatibility;
 mod first_rows;
+mod first_write;
 mod live;
 mod on_change;
 mod opening;
