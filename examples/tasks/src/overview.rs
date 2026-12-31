@@ -37,7 +37,10 @@ pub(crate) fn screen(db: Db, screens: Stack<Screen>) -> Element {
         .padding(16.0)
         .child(search_field(search).placeholder("Search"))
         .child(segmented(filter, FILTERS.map(|(_, name)| name)))
-        .child(caption(move || format!("{} open", number(open.get(), 0))));
+        .child(caption(move || {
+            let open = open.get()?;
+            Some(format!("{} open", number(open, 0)))
+        }));
     let list = infinite_list(
         tasks,
         |task| task.id.clone(),

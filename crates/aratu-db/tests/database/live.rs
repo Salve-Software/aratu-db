@@ -1,7 +1,8 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use aratu::{batch, effect, memo, scope, signal};
+use aratu::{Headless, batch, effect, memo, scope, signal};
+use aratu_db::tables;
 
 use crate::tables::{Task, app_with_three_tasks, ids, task};
 
@@ -108,11 +109,22 @@ fn a_live_count_follows_the_writes_and_its_signals() {
     let query = db.select::<Task>().filter(Task::title.contains(search));
     let (_scope, count) = scope(|| query.live_count());
     app.settle();
-    assert_eq!(count.get_untracked(), 3);
+    assert_eq!(count.get_untracked(), Some(3));
     search.set("milk".into());
     app.settle();
-    assert_eq!(count.get_untracked(), 1);
+    assert_eq!(count.get_untracked(), Some(1));
     db.insert(task("d", "Oat milk"));
     app.settle();
-    assert_eq!(count.get_untracked(), 2);
+    assert_eq!(count.get_untracked(), Some(2));
+}
+
+#[test]
+fn a_live_count_is_not_known_until_it_is_read() {
+    let mut app = app_with_three_tasks();
+    Headless::set_slow_disk(true);
+    app.open_again(tables![Task]);
+    let (_scope, count) = scope(|| app.db().select::<Task>().live_count());
+    assert_eq!(count.get_untracked(), None);
+    app.settle();
+    assert_eq!(count.get_untracked(), Some(3));
 }
