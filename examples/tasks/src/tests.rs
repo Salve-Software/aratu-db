@@ -1,5 +1,5 @@
 use aratu::explorer::{self, Explorer, Phone};
-use aratu::{Headless, Key, Modifiers};
+use aratu::{Appearance, Headless, Key, Modifiers};
 
 use super::run;
 use super::task::sample_title;
@@ -186,4 +186,23 @@ fn a_slow_phone_never_says_that_there_are_no_tasks() {
 #[test]
 fn nothing_is_wrong_for_somebody_who_tries_everything() {
     Explorer::new(run).steps(300).explore();
+}
+
+// Those of the README are from here.
+#[test]
+#[ignore = "only writes pictures, into target/pictures"]
+fn pictures() {
+    let mut app = Headless::launch(run);
+    app.set_display_scale(1.5);
+    app.settle();
+    app.tap("Add 10,000 tasks");
+    app.settle();
+    app.tap(&format!("Finish {}", sample_title(2)));
+    for (appearance, name) in [(Appearance::Light, "light"), (Appearance::Dark, "dark")] {
+        app.set_appearance(appearance);
+        app.settle();
+        let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/pictures");
+        let picture = app.save_picture(format!("{folder}/tasks-{name}.png"));
+        picture.expect("a picture");
+    }
 }
