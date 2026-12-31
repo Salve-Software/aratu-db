@@ -59,7 +59,7 @@ release of an app, 2026-12-30: `cargo run --release -p aratu-db-bench indexes`.
 - To delete a row changes each of its indexes, which takes 3 µs more.
 - A file from before gets the new indexes when it is opened. `ENGINE_REVISION` was increased for it.
 - A list that is sorted by a column with few values is slow if the key is a text and the index does not have it. A development
-  build does not say so yet.
+  build says so (ADR-0004).
 
 ## Prior Art
 

@@ -87,6 +87,19 @@ impl<P> Condition<P> {
         }
     }
 
+    /// Returns the columns in which a text is looked for. An index cannot find it, and can only be read as a whole.
+    pub fn searched_columns(&self) -> Vec<&'static str> {
+        match self {
+            Self::Contains(column, _) | Self::Compare(column, Comparison::Like, _) => vec![column],
+            Self::All(conditions) | Self::Any(conditions) => {
+                let conditions = conditions.iter();
+                conditions.flat_map(Self::searched_columns).collect()
+            }
+            Self::Not(condition) => condition.searched_columns(),
+            _ => Vec::new(),
+        }
+    }
+
     // A list is a single parameter, so lists of any length share one prepared statement.
     pub(crate) fn write(self, sql: &mut String, params: &mut Vec<P>) {
         match self {
