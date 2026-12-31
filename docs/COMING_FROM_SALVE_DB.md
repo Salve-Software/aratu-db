@@ -1,7 +1,9 @@
 # Coming from react-native-salve-db
 
 Each feature of [react-native-salve-db](https://github.com/Salve-Software/react-native-salve-db) and what to use instead,
-including its open pull requests #147 and #68. Features marked **planned** do not exist yet.
+including its open pull requests #147 and #68. A server of an app with salve-db works as it is: the requests are the same.
+
+If Rust is new to you, begin with [the guide](GUIDE.md).
 
 ## Tables
 
@@ -64,9 +66,55 @@ including its open pull requests #147 and #68. Features marked **planned** do no
 | `liveQueryThrottleMs` (#147)                 | not needed: writes are joined for up to 8 ms ([measurements](benchmarks/2026-12-30-imports.md)) |
 | `subscribeToChanges`                         | `db.on_change(\|tables\| …)`, or `db.on_change_of::<Task>(\|\| …)`          |
 
-## Sync, account and Studio
+## Sync
 
-All of it is **planned**: `sync`, `syncAll`, conflict rules, sync triggers, `background`, `credentials`, `logout`, `reset`,
-`setCurrentUser` and `currentUser`, `useSyncStatus` (#68), and Studio.
+| react-native-salve-db                        | aratu-db, with the feature `sync`                                         |
+| -------------------------------------------- | ------------------------------------------------------------------------- |
+| `baseUrl`                                    | `Server::at("https://api.example.com")`, for `Db::open_synced`            |
+| `basePath: '/tasks'`                         | `Rest::<Task>::at("/tasks")`, for `Server::table`                         |
+| `itemPathTemplate`, `listQueryTemplate`      | `.item_path(…)` and `.list_query(…)`, with the same words in `{ }`        |
+| `cursorField`                                | `.date_fields("updatedAt", "deletedAt")`                                  |
+| `headers`                                    | `.header(…)`, for one table or for the whole `Server`                     |
+| `pageSize`                                   | `.page_size(50)`                                                          |
+| `maxPagesPerSession`                         | not needed: a session that ends early goes on from there the next time    |
+| `network: { timeout }`                       | `Server::timeout`                                                         |
+| `conflict: 'lastWriteWins'`                  | `.last_write_wins(Task::updated_at)`                                      |
+| `'serverWins'`, `'clientWins'`               | `.server_wins()`, `.client_wins()`                                        |
+| a column `isDone`                            | `is_done`, which is `isDone` on the server by itself                      |
+| a key that the app makes up                  | `new_key()`, and `.with_keys()` if the server keeps it                    |
+| `Database.sync('tasks')`                     | `db.sync::<Task>()`                                                       |
+| `Database.syncAll()`                         | `db.sync_all()`                                                           |
+| `syncOnAppOpen`                              | `Server::when(When { app_opens: false, ..When::default() })`              |
+| a sync when a table is read or written       | the same, and `When` has the times                                        |
+| `background: { minimumInterval }`            | the feature `background`, and `sync_in_background(interval, open)`        |
+| `requiresNetwork`                            | not needed: without a network the app has nothing to do                   |
+| `requiresCharging`                           | not there, as Aratu cannot ask the phone for it                           |
+| `useSyncStatus` (#68)                        | `db.is_syncing()`, `db.unsent_count()`, `db.synced_at()`, `db.sync_error()` |
+| the queue, and why a row is not sent         | `db.unsent::<Task>()`, `db.retry_refused()`, `db.give_up::<Task>(key)`    |
+
+Two things are not the same:
+
+- **A conflict is about a column, and not about a row** ([ADR-0011](adrs/adr-0011-conflicts-of-columns.md)). If one person changes
+  the title and another the date, both changes stay, with each rule. `db.discarded::<Task>()` has what lost a conflict.
+- **A row that changes its key is still found by the old one**, by a screen that was open when the server answered.
+
+## Account
+
+| react-native-salve-db                        | aratu-db                                                                  |
+| -------------------------------------------- | ------------------------------------------------------------------------- |
+| `credentials: { provider: 'oauth2' }`        | `Server::credentials(OAuth2::new("/auth/refresh"))`                       |
+| `tokens: { accessToken, refreshToken }`      | `db.sign_in(Tokens::new(access).refresh(refresh))`, after the sign-in     |
+| `accessToken: { headerName, scheme }`        | `OAuth2::header("X-Token", "")`                                           |
+| `response: { accessToken: '$.data.token' }`  | `OAuth2::answer("data.token", "data.refresh")`                            |
+| `setCurrentUser(id)`                         | `Tokens::user(id)`                                                        |
+| `where(eq('userId', currentUser()))`         | `.filter(Task::user_id.eq(db.user()))`                                    |
+| `Database.logout()`                          | `db.sign_out()`                                                           |
+| `Database.reset()`                           | `db.reset()`                                                              |
+| nothing, if the server refuses the tokens    | `db.sign_in_state()` is `SignIn::Expired`                                 |
+
+## Studio
+
+The same program opens both: `npx @salve-software/salve-db-studio`. An app needs the feature `studio`, and connects by itself in
+development. A release build has nothing of it.
 
 The R8 rules and the pod header of #147 are not needed, as Aratu's tool builds the app.
