@@ -47,16 +47,25 @@ fn lose_some_answers(server: &TestServer, random: &Shared) {
     });
 }
 
-fn change_the_app(app: &mut App, random: &mut Random, step: usize) {
-    let ids: Vec<_> = app.tasks().into_iter().map(|task| task.id).collect();
+// The keys that the app gave its rows, which a screen may still have after the server gave others.
+#[derive(Default)]
+struct FirstKeys {
+    projects: Vec<String>,
+    tasks: Vec<String>,
+}
+
+fn change_the_app(app: &mut App, random: &mut Random, step: usize, first: &mut FirstKeys) {
+    let tasks = app.tasks().into_iter().map(|task| task.id);
+    let ids: Vec<_> = tasks.chain(first.tasks.iter().cloned()).collect();
     let projects = app.run(async |db| db.select::<Project>().all().await);
-    let projects: Vec<_> = projects
-        .expect("projects")
-        .into_iter()
-        .map(|project| project.id)
-        .collect();
+    let projects = projects.expect("projects").into_iter();
+    let projects = projects.map(|project| project.id);
+    let projects: Vec<_> = projects.chain(first.projects.iter().cloned()).collect();
     match (random.below(6), random.one_of(&ids)) {
-        (0, _) => app.insert(project(&format!("p{step}"))),
+        (0, _) => {
+            first.projects.push(format!("p{step}"));
+            app.insert(project(&format!("p{step}")));
+        }
         (1, Some(id)) => app.delete(&id),
         (2 | 3, Some(id)) => app.rename(&id, &format!("App {step}")),
         (4, Some(id)) => app
@@ -66,10 +75,13 @@ fn change_the_app(app: &mut App, random: &mut Random, step: usize) {
             })
             .map(drop)
             .expect("a change"),
-        _ => app.insert(Task {
-            project_id: random.one_of(&projects),
-            ..task(&format!("t{step}"))
-        }),
+        _ => {
+            first.tasks.push(format!("t{step}"));
+            app.insert(Task {
+                project_id: random.one_of(&projects),
+                ..task(&format!("t{step}"))
+            });
+        }
     }
 }
 
@@ -125,11 +137,12 @@ fn play(seed: u64, server_of_app: fn() -> Server) {
     let random = Rc::new(RefCell::new(Random(seed * 7_919 + 1)));
     let mut app = App::open_with(server_of_app);
     lose_some_answers(&app.server, &random);
+    let mut first = FirstKeys::default();
     for step in 0..STEPS {
         let choice = random.borrow_mut().below(10);
         let mut own = Random(random.borrow_mut().below(u64::MAX - 1) + 1);
         match choice {
-            0..=4 => change_the_app(&mut app, &mut own, step),
+            0..=4 => change_the_app(&mut app, &mut own, step, &mut first),
             5 | 6 => change_the_server(&app.server, &mut own, step),
             7 => drop(app.sync()),
             8 => app.open_again(server_of_app),
