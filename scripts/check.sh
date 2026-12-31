@@ -25,7 +25,7 @@ lint_for() {
     elif [ "$1" != aarch64-apple-ios-sim ] && [ "$(uname)" != Linux ] && [ -z "$compilers" ]; then
         echo "skipped: there is no Android NDK in $sdk"
     else
-        cargo clippy --workspace --all-targets --target "$1" -- -D warnings
+        cargo clippy --workspace --all-targets --all-features --target "$1" -- -D warnings
     fi
 }
 
@@ -38,12 +38,15 @@ run_part() {
             python3 -B scripts/check_docs.py
             python3 -B -m unittest discover --start-directory scripts --pattern '*_test.py' --quiet
             ;;
-        lint) cargo clippy --workspace --all-targets -- -D warnings ;;
+        lint)
+            cargo clippy --workspace --all-targets --all-features -- -D warnings
+            cargo clippy -p aratu-db --all-targets -- -D warnings
+            ;;
         lint-ios) lint_for aarch64-apple-ios-sim ;;
         lint-android) lint_for aarch64-linux-android ;;
         lint-linux) lint_for x86_64-unknown-linux-gnu ;;
-        docs) RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps ;;
-        test) cargo test --workspace --no-fail-fast ;;
+        docs) RUSTDOCFLAGS="-D warnings" cargo doc --workspace --all-features --no-deps ;;
+        test) cargo test --workspace --all-features --no-fail-fast ;;
         *)
             echo "there is no part $1" >&2
             exit 2

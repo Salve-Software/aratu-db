@@ -24,7 +24,7 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install stable --profile minimal
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: cargo +stable test --workspace --no-fail-fast
+      - run: cargo +stable test --workspace --all-features --no-fail-fast
 
   ios:
     name: Tests inside of iOS
@@ -53,7 +53,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: nightly
-      - run: cargo +nightly test --doc --package aratu-db
+      - run: cargo +nightly test --doc --all-features --package aratu-db
 
   aratu:
     name: Next Aratu
@@ -69,7 +69,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: aratu
-      - run: cargo +stable test --workspace --no-fail-fast
+      - run: cargo +stable test --workspace --all-features --no-fail-fast
 
   dependencies:
     name: Known defects

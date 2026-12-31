@@ -10,7 +10,7 @@ import subprocess
 import sys
 
 TARGET = "aarch64-apple-ios-sim"
-TESTS = ["cargo", "test", "--workspace", "--no-fail-fast", "--lib", "--bins", "--tests", "--target", TARGET]
+TESTS = ["cargo", "test", "--workspace", "--all-features", "--no-fail-fast", "--lib", "--bins", "--tests", "--target", TARGET]
 
 
 def simctl(*arguments):
