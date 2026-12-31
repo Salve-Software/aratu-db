@@ -5,6 +5,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use aratu::{Moment, is_online, now, untrack};
+use aratu_db_core::QUEUE;
 use aratu_db_engine::{Database, Error, Transaction};
 
 use crate::answer;
@@ -141,7 +142,8 @@ impl Session<'_> {
         if self.resets.get() != self.resets_before {
             return Err(Error::Cancelled("the database was reset".to_owned()).into());
         }
-        Ok(self.database.transaction(statements).await?)
+        let work = move |tx: &mut Transaction<'_>| tx.without_telling(QUEUE, statements);
+        Ok(self.database.transaction(work).await?)
     }
 
     fn clock(&self) -> Clock {

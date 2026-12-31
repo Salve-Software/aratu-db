@@ -3,7 +3,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use aratu::net::{Error, Request, Response, respond_with};
-use aratu::{AppState, now};
+use aratu::{AppState, now, scope};
 use aratu_db::When;
 use aratu_db::prelude::*;
 use serde_json::json;
@@ -235,6 +235,22 @@ fn a_server_that_is_down_is_tried_less_and_less_often() {
     respond_with(move |request: &Request| Ok(server.answer_to(request)));
     app.wait(65 * 60);
     assert_eq!(app.server.rows("/tasks").len(), 1);
+}
+
+#[test]
+fn what_a_session_notes_in_the_queue_is_not_taken_for_a_write_of_the_app() {
+    let mut app = app_with(NEVER);
+    app.insert(task("a"));
+    respond_with(|_: &Request| Err(Error::Unreachable));
+    let (db, told) = (app.db(), Rc::new(RefCell::new(Vec::new())));
+    let noted = Rc::clone(&told);
+    let (_listening, ()) = scope(move || {
+        db.on_change(move |tables| noted.borrow_mut().extend(tables.to_vec()));
+    });
+    for _ in 0..4 {
+        app.sync().expect_err("no server");
+    }
+    assert!(told.borrow().is_empty(), "{told:?}");
 }
 
 #[test]
