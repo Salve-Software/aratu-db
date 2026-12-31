@@ -1,6 +1,7 @@
 //! Syncs an app with a server, in an app without a window.
 
 mod account;
+mod adapters;
 mod app;
 mod automatic;
 mod conflicts;
