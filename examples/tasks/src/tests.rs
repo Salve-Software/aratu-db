@@ -1,10 +1,12 @@
-use aratu::Headless;
-use aratu::explorer::Explorer;
+use aratu::explorer::{self, Explorer, Phone};
+use aratu::{Appearance, Headless, Key, Modifiers};
 
 use super::run;
+use super::task::sample_title;
 
 fn open() -> Headless {
     let mut app = Headless::launch(run);
+    app.set_display_scale(1.0);
     app.settle();
     app
 }
@@ -12,7 +14,6 @@ fn open() -> Headless {
 fn add(app: &mut Headless, title: &str) {
     app.tap("New task");
     app.settle();
-    app.tap("Title");
     app.type_text(title);
     app.tap("Add");
     app.settle();
@@ -20,9 +21,10 @@ fn add(app: &mut Headless, title: &str) {
 
 fn titles(app: &Headless) -> Vec<String> {
     let texts = app.read().into_iter();
+    let first_words = texts.filter_map(|text| Some(text.split_once(',')?.0.to_owned()));
     let known = ["Milk", "Bread", "Apples"];
-    texts
-        .filter(|text| known.contains(&text.as_str()))
+    first_words
+        .filter(|title| known.contains(&title.as_str()))
         .collect()
 }
 
@@ -35,6 +37,24 @@ fn a_new_task_is_the_first_one() {
     assert!(app.find("No tasks").is_none());
     assert_eq!(titles(&app), ["Bread", "Milk"]);
     assert!(app.find("2 open").is_some());
+}
+
+#[test]
+fn a_task_without_a_title_is_not_added() {
+    let mut app = open();
+    add(&mut app, "  ");
+    app.go_back();
+    app.settle();
+    assert!(app.find("No tasks").is_some());
+}
+
+#[test]
+fn a_task_can_be_added_on_a_phone_on_its_side() {
+    let mut app = open();
+    app.tap("New task");
+    Phone::OnItsSide.give_to(&mut app);
+    app.settle();
+    explorer::check(&mut app);
 }
 
 #[test]
@@ -60,6 +80,23 @@ fn tasks_are_found_by_their_state_and_their_title() {
     app.type_text("b");
     app.settle();
     assert_eq!(titles(&app), ["Bread"]);
+    app.type_text("x");
+    app.settle();
+    assert!(app.find("None is like this").is_some());
+}
+
+#[test]
+fn a_task_tells_when_it_was_changed() {
+    let mut app = open();
+    add(&mut app, "Milk");
+    app.advance(120.0);
+    app.tap("Finish Milk");
+    app.settle();
+    app.tap("Milk");
+    app.settle();
+    let known = ["Created", "Jan 15, 10:00", "Changed", "Jan 15, 10:02"];
+    let texts = app.read();
+    assert!(texts.windows(4).any(|texts| texts == known), "{texts:?}");
 }
 
 #[test]
@@ -80,21 +117,49 @@ fn a_task_is_renamed_finished_and_deleted() {
 }
 
 #[test]
+fn a_task_never_loses_its_title() {
+    let mut app = open();
+    add(&mut app, "Milk");
+    app.tap("Milk");
+    app.settle();
+    app.tap("Title");
+    app.press_key(
+        Key::Character('a'),
+        Modifiers {
+            command: true,
+            ..Modifiers::default()
+        },
+    );
+    app.press_key(Key::Backspace, Modifiers::default());
+    app.go_back();
+    app.settle();
+    assert_eq!(titles(&app), ["Milk"]);
+}
+
+#[test]
 fn a_list_of_many_tasks_loads_them_as_it_is_scrolled() {
     let mut app = open();
     app.tap("Add 10,000 tasks");
     app.settle();
-    assert!(app.find("10,000 open").is_some());
-    app.scroll_to("Task 150");
-    assert!(app.find("Finish Task 150").is_some());
+    assert!(app.find("6,667 open").is_some());
+    let far = format!("Finish {}", sample_title(151));
+    app.scroll_to(&far);
+    assert!(app.find(&far).is_some());
 
     app.tap("Search");
-    app.type_text("ta");
+    app.type_text("dentist");
     app.settle();
-    assert!(
-        app.find("Finish Task 1").is_some(),
-        "the list is at its start"
-    );
+    let first = format!("Finish {}", sample_title(1));
+    assert!(app.find(&first).is_some(), "the list is at its start");
+}
+
+#[test]
+fn a_new_task_is_seen_in_a_list_of_many() {
+    let mut app = open();
+    app.tap("Add 10,000 tasks");
+    app.settle();
+    add(&mut app, "Milk");
+    assert_eq!(titles(&app), ["Milk"]);
 }
 
 #[test]
@@ -121,4 +186,23 @@ fn a_slow_phone_never_says_that_there_are_no_tasks() {
 #[test]
 fn nothing_is_wrong_for_somebody_who_tries_everything() {
     Explorer::new(run).steps(300).explore();
+}
+
+// Those of the README are from here.
+#[test]
+#[ignore = "only writes pictures, into target/pictures"]
+fn pictures() {
+    let mut app = Headless::launch(run);
+    app.set_display_scale(1.5);
+    app.settle();
+    app.tap("Add 10,000 tasks");
+    app.settle();
+    app.tap(&format!("Finish {}", sample_title(2)));
+    for (appearance, name) in [(Appearance::Light, "light"), (Appearance::Dark, "dark")] {
+        app.set_appearance(appearance);
+        app.settle();
+        let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/pictures");
+        let picture = app.save_picture(format!("{folder}/tasks-{name}.png"));
+        picture.expect("a picture");
+    }
 }

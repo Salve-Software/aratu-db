@@ -11,7 +11,12 @@ publish.workspace = true
 [package.metadata.aratu]
 name = "Tasks"
 identifier = "dev.aratu.db.tasks"
+icon = "icon.svg"
 languages = ["en"]
+
+[package.metadata.aratu.launch]
+background = "#ffbd3a"
+dark-background = "#560d12"
 
 [[bin]]
 name = "tasks"

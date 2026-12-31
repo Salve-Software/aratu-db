@@ -44,9 +44,17 @@ must_use_candidate = "allow"
 needless_pass_by_value = "allow"
 return_self_not_must_use = "allow"
 struct_excessive_bools = "allow"
+unreadable_literal = "allow"
 
 # What `aratu new` writes for the release of an app, so that the measurements are those of an app.
 [profile.release]
 lto = "fat"
 codegen-units = 1
 panic = "abort"
+
+# These two paint what an app shows. In a test without a window that is most of the work.
+[profile.dev.package.aratu-raster]
+opt-level = 3
+
+[profile.dev.package.aratu-vector]
+opt-level = 3

@@ -7,6 +7,21 @@ use aratu_db::{Moment, Select};
 use serde::Deserialize;
 
 const SAMPLES: u32 = 10_000;
+const BETWEEN_SAMPLES: Duration = Duration::from_mins(37);
+const SAMPLE_TITLES: [&str; 12] = [
+    "Water the plants",
+    "Call the dentist",
+    "Buy fresh bread",
+    "Fix the bicycle",
+    "Write to grandma",
+    "Return the books",
+    "Pay the rent",
+    "Clean the windows",
+    "Plan the weekend",
+    "Learn a new song",
+    "Send the photos",
+    "Walk on the beach",
+];
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Table)]
 #[table(name = "tasks", index = [created_at], index = [is_done, created_at], index = [title])]
@@ -48,25 +63,34 @@ pub(crate) fn find(db: Db, search: &str, filter: Filter, order: Order) -> Select
     }
 }
 
-fn new_task(title: String, number: u32) -> Task {
-    let now = Moment::now();
-    let created_at = now - Duration::from_secs(number.into());
+fn new_task(title: String, created_at: Moment, number: u32) -> Task {
     Task {
-        id: format!("{}-{number}", now.unix_millis()),
+        id: format!("{}-{number}", created_at.unix_millis()),
         title,
         is_done: false,
         created_at,
-        updated_at: now,
+        updated_at: created_at,
     }
 }
 
+pub(crate) fn sample_title(number: u32) -> String {
+    let title = SAMPLE_TITLES[number as usize % SAMPLE_TITLES.len()];
+    format!("{title} #{number}")
+}
+
 pub(crate) fn add(db: Db, title: &str) {
-    db.insert(new_task(title.to_owned(), 0));
+    db.insert(new_task(title.to_owned(), Moment::now(), 0));
 }
 
 pub(crate) fn add_samples(db: Db) {
-    let samples = (1..=SAMPLES).map(|number| new_task(format!("Task {number}"), number));
-    db.transaction(move |tx| tx.insert_all(samples));
+    db.transaction(|tx| {
+        let now = tx.now();
+        let sample = |number| Task {
+            is_done: number % 3 == 0,
+            ..new_task(sample_title(number), now - BETWEEN_SAMPLES * number, number)
+        };
+        tx.insert_all((1..=SAMPLES).map(sample))
+    });
 }
 
 pub(crate) fn rename(db: Db, id: &str, title: &str) {
