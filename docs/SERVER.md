@@ -72,6 +72,9 @@ is closed.
 
 ## Another kind of server
 
-GraphQL, or a server that numbers its changes and has no dates, needs an [`Adapter`](../crates/aratu-db/src/sync/adapter.rs). It
-has two functions: `pull` fetches what changed after a position, which can be any text, and `push` sends a change. The queue, the
-conflicts and the tokens are the same as with `Rest`. [Its test](../crates/aratu-db/tests/sync/adapters.rs) has a whole one.
+GraphQL, or anything else that does not fit above, needs an [`Adapter`](../crates/aratu-db/src/sync/adapter.rs). It has two
+functions: `pull` fetches what changed after a position, which can be any text, and `push` sends a change. The queue, the
+conflicts and the tokens are the same as with `Rest`. The tests have two of them:
+
+- [a server that numbers its changes](../crates/aratu-db/tests/sync/adapters.rs), and has no dates
+- [a server that tells at another address what was deleted](../crates/aratu-db/tests/sync/two_lists.rs)
