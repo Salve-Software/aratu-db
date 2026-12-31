@@ -15,6 +15,7 @@ mod infinite_list;
 #[doc(hidden)]
 pub mod macros;
 mod marker;
+mod new_key;
 mod open;
 mod operand;
 mod order;
@@ -51,6 +52,7 @@ pub use field::{Clock, Field, Key, Listed};
 pub use filtered::Filtered;
 pub use infinite_list::infinite_list;
 pub use marker::{Limited, Unlimited, WithoutLimit};
+pub use new_key::{NewKey, new_key};
 pub use operand::list::IntoList;
 pub use operand::{IntoOperand, Operand};
 pub use order::Order;
@@ -81,7 +83,7 @@ pub use update::{UnfilteredUpdate, Update};
 pub mod prelude {
     #[cfg(feature = "sync")]
     pub use crate::{Adapter, OAuth2, Rest, Server};
-    pub use crate::{ColumnEnum, Db, Row, Table, infinite_list, tables};
+    pub use crate::{ColumnEnum, Db, Row, Table, infinite_list, new_key, tables};
 }
 
 /// Lists the tables of an app, for `Db::open`: `tables![Project, Task]`.
