@@ -26,17 +26,20 @@ tells how to install it. Then:
 ```sh
 aratu new prices
 cd prices
+aratu run
 ```
 
-`Cargo.toml` is the `package.json` of Rust. The parts of a library that are not named in `features` are not in the app:
+A window opens with the app, which changes when you save a file. It begins in `src/lib.rs`. What is in `src/welcome` draws the
+first screen, and can go once you have one of your own.
+
+`Cargo.toml` is the `package.json` of Rust. Add these two lines to its `[dependencies]`:
 
 ```toml
-[dependencies]
-aratu = { git = "https://github.com/Salve-Software/aratu", tag = "v0.2.0", features = ["components"] }
-aratu-db = { git = "https://github.com/Salve-Software/aratu-db", tag = "v0.2.0", features = ["background", "studio"] }
-serde = { version = "1", features = ["derive"] }
+aratu-db = { git = "https://github.com/Salve-Software/aratu-db", tag = "v0.1.1", features = ["background", "studio"] }
 serde_json = "1"
 ```
+
+Only the parts of a library that are named in `features` are in the app:
 
 | Feature      | What it adds                                                            |
 | ------------ | ----------------------------------------------------------------------- |
@@ -44,9 +47,13 @@ serde_json = "1"
 | `background` | `sync`, also while the app is closed                                    |
 | `studio`     | a page in the browser that shows the tables, only while you develop     |
 
+`src/lib.rs` names each file of the app once, as `mod product;` for `src/product.rs`. At the top of a file is what it takes from
+others, as `use crate::product::Product;`, which is an `import`.
+
 ## 2. A table
 
-A `struct` is a type with fields, as an `interface` is. This one is also the table:
+A `struct` is a type with fields, as an `interface` is. This one, in [`product.rs`](../examples/prices/src/product.rs), is also
+the table:
 
 ```rust
 #[derive(Clone, Debug, PartialEq, Deserialize, Table)]
@@ -155,6 +162,8 @@ Writes that belong together go into a transaction. If one of them fails, none is
     });
 ```
 
+This is in [`list.rs`](../examples/prices/src/list.rs), as all of the next step:
+
 - `search` is a `Signal<String>`, a `useState` that needs no render: the code that reads it runs again when it changes. So this
   query follows what is typed.
 - `move || { … }` is `() => { … }`. `move` lets the function keep what it uses, as each function in JavaScript does.
@@ -218,7 +227,8 @@ A change that lost a conflict is not gone either: `db.discarded::<Product>()` ha
 
 ## 7. Sign in and out
 
-Each server has another sign-in, so the app does that itself, and gives the tokens to the database:
+Each server has another sign-in, so the app does that itself, in [`sign_in.rs`](../examples/prices/src/sign_in.rs), and gives the
+tokens to the database:
 
 ```rust
     let answer: Answer = answer.json().map_err(|_| "The server has a problem.")?;
@@ -228,7 +238,8 @@ Each server has another sign-in, so the app does that itself, and gives the toke
 ```
 
 They are kept where the phone keeps passwords. Each request gets the first one, and if the server refuses it, the second one
-gets another. When that is refused too, the user has to sign in again:
+gets another. When that is refused too, the user has to sign in again, for which [`lib.rs`](../examples/prices/src/lib.rs) chooses
+the screen:
 
 ```rust
     let screen = move |state| match state {
