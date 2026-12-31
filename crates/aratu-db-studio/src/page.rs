@@ -10,16 +10,22 @@ macro_rules! files {
 }
 
 const FILES: &[(&str, &[u8])] = files![
+    "claw.js",
     "claw/blade.svg",
     "claw/blade_dark.svg",
     "claw/finger.svg",
     "claw/finger_dark.svg",
     "claw/palm.svg",
     "claw/palm_dark.svg",
+    "icon.js",
     "icon.png",
     "index.html",
     "library/htm-preact.js",
+    "look/appearance.js",
+    "look/claw.css",
+    "look/colors.css",
     "look/gabarito.woff2",
+    "look/page.css",
 ];
 const HEADERS: &str = "Cache-Control: no-store\r\n\
     Connection: close\r\n\
