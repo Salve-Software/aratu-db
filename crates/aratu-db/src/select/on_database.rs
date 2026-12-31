@@ -14,17 +14,23 @@ use crate::operand::with_current_values;
 use crate::{Db, Operand, Table};
 
 impl<T: Table, R: DeserializeOwned + Send + 'static, Extent> Select<T, R, Db, Extent> {
+    fn note_read(&self) {
+        advise::<T>(self.executor, &self.query, &self.columns);
+        #[cfg(feature = "sync")]
+        self.executor.note_read::<T>();
+    }
+
     /// Returns the rows as a signal, which `list_of` accepts. It follows the table and the signals of the query until its
     /// scope ends.
     pub fn live(self) -> Live<R> {
-        advise::<T>(self.executor, &self.query, &self.columns);
+        self.note_read();
         let (db, statement) = self.into_statement();
         follow(db, statement)
     }
 
     /// Reads the rows once.
     pub fn all(self) -> Pending<Vec<R>> {
-        advise::<T>(self.executor, &self.query, &self.columns);
+        self.note_read();
         let (db, statement) = self.into_statement();
         let Statement { sql, params } = with_current_values(statement);
         db.database().query_in_order(sql, params)
@@ -37,6 +43,8 @@ impl<T: Table, R: DeserializeOwned + Send + 'static, Extent> Select<T, R, Db, Ex
 
     /// Counts the rows that meet the conditions, without the limit.
     pub fn count(self) -> Answer<i64, i64> {
+        #[cfg(feature = "sync")]
+        self.executor.note_read::<T>();
         let (db, statement) = self.into_count();
         let Statement { sql, params } = with_current_values(statement);
         Answer::new(db.query(sql, params), |counts| {
@@ -47,6 +55,8 @@ impl<T: Table, R: DeserializeOwned + Send + 'static, Extent> Select<T, R, Db, Ex
     /// Counts like `count`, and follows the table and the signals of the query. It is `None` until the rows are counted, which
     /// a text shows as nothing.
     pub fn live_count(self) -> Memo<Option<i64>> {
+        #[cfg(feature = "sync")]
+        self.executor.note_read::<T>();
         let (db, statement) = self.into_count();
         let counts = follow(db, statement);
         memo(move || counts.with(|counts| counts.first().copied()))
@@ -83,6 +93,8 @@ impl Db {
         T: Table,
         R: DeserializeOwned + Send + 'static,
     {
+        #[cfg(feature = "sync")]
+        self.note_read::<T>();
         self.database().live_in_order(move || {
             let select = query();
             advise::<T>(self, &select.query, &select.columns);

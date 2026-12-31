@@ -2,6 +2,7 @@
 
 mod account;
 mod app;
+mod automatic;
 mod conflicts;
 mod echoes;
 mod fetching;
