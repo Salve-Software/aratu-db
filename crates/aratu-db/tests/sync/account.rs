@@ -1,3 +1,6 @@
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use aratu::net::{Error, Request, Response, respond_with};
 use aratu_db::prelude::*;
 use aratu_db::{SignIn, SyncError, Tokens, When};
@@ -61,6 +64,52 @@ fn a_token_that_has_expired_is_renewed_once_for_all_requests() {
     app.open_again(with_account);
     app.sync().expect("a session");
     assert_eq!(app.server.renewals(), 1);
+}
+
+fn renewal(oauth: OAuth2, answer: &'static str) -> (String, String) {
+    let mut app = App::open_with(|| last_write_wins().credentials(oauth));
+    let asked = Rc::new(RefCell::new((String::new(), String::new())));
+    let told = Rc::clone(&asked);
+    respond_with(move |request: &Request| {
+        let header = |name: &str| {
+            let mut headers = request.headers.iter();
+            let found = headers.find(|(known, _)| known.eq_ignore_ascii_case(name));
+            found.map(|(_, value)| value.clone()).unwrap_or_default()
+        };
+        let is_renewal = request.url.ends_with("/token");
+        if is_renewal {
+            told.borrow_mut().0 = String::from_utf8_lossy(&request.body).into_owned();
+        } else {
+            told.borrow_mut().1 = header("Authorization");
+        }
+        let is_old = header("Authorization").ends_with("first-token");
+        Ok(Response {
+            status: if is_old { 401 } else { 200 },
+            body: if is_renewal { answer } else { "[]" }.into(),
+            ..Response::default()
+        })
+    });
+    app.db().sign_in(tokens());
+    app.headless.settle();
+    asked.take()
+}
+
+#[test]
+fn a_token_is_renewed_in_the_words_of_the_server() {
+    let bearer = |token: &str| format!("Bearer {token}");
+    let usual = OAuth2::new("/token");
+    let (body, header) = renewal(usual, r#"{"accessToken": "a"}"#);
+    assert_eq!(body, r#"{"refreshToken":"first-refresh"}"#);
+    assert_eq!(header, bearer("a"));
+    let other = OAuth2::new("/token").request("refresh");
+    let (body, header) = renewal(other.answer("access", "refresh"), r#"{"access": "b"}"#);
+    assert_eq!(body, r#"{"refresh":"first-refresh"}"#);
+    assert_eq!(header, bearer("b"));
+    let standard = OAuth2::standard("/token", "app 1");
+    let (body, header) = renewal(standard, r#"{"access_token": "c"}"#);
+    let expected = "grant_type=refresh_token&refresh_token=first-refresh&client_id=app+1";
+    assert_eq!(body.replace("%20", "+"), expected);
+    assert_eq!(header, bearer("c"));
 }
 
 #[test]
