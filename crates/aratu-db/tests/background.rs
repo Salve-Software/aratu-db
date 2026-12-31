@@ -109,21 +109,22 @@ fn a_session_in_the_background_ends_in_time_and_the_next_one_goes_on() {
     }
     let mut app = Headless::launch(run);
     let server = TestServer::start();
-    for number in 0..100 {
+    for number in 0..300 {
         server.add("/tasks", json!({ "title": format!("Task {number}") }));
     }
     let answering = server.clone();
     let answer = move |request: &Request| Ok(answering.answer_to(request));
-    respond_after(Duration::from_secs(3), answer.clone());
+    respond_after(Duration::from_secs(1), answer.clone());
     wake(&mut app, run, []);
     let first = server.requests().len();
-    assert!((6..=7).contains(&first), "{first} requests");
-    wake(&mut app, run, []);
+    assert!((5..=18).contains(&first), "{first} requests of 34");
     respond_with(answer);
+    wake(&mut app, run, []);
+    let rest = server.requests().len();
+    assert!(first + rest < 40, "{first} and {rest} requests of 34");
     app.relaunch(run);
     app.settle();
-    let shown = app.find("Some(100) tasks").is_some();
-    assert!(shown, "{first} and {} requests", server.requests().len());
+    assert!(app.find("Some(300) tasks").is_some());
 }
 
 #[test]
