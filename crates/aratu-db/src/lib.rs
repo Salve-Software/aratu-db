@@ -60,6 +60,8 @@ pub use select::answer::Answer;
 #[cfg(feature = "sync")]
 pub use sync::Server;
 #[cfg(feature = "sync")]
+pub use sync::account::CurrentUser;
+#[cfg(feature = "sync")]
 pub use sync::adapter::{Adapter, Pulled, Pushed};
 #[cfg(feature = "sync")]
 pub use sync::discarded::{Discarded, Unreadable, Winner};

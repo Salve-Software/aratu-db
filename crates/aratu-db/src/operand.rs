@@ -27,7 +27,7 @@ impl Operand {
         Self(Source::Fixed(value))
     }
 
-    fn read(read: impl Fn() -> Value + 'static) -> Self {
+    pub(crate) fn read(read: impl Fn() -> Value + 'static) -> Self {
         Self(Source::Read(Rc::new(read)))
     }
 
