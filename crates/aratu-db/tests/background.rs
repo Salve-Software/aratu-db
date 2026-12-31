@@ -82,6 +82,23 @@ fn what_was_written_offline_is_sent_and_what_is_new_is_there_as_the_app_opens() 
 }
 
 #[test]
+fn a_database_that_syncs_as_it_opens_is_still_synced_once() {
+    fn run() -> Result<(), Error> {
+        sync_in_background(INTERVAL, || open_with(When::default()));
+        aratu::run(Config::default(), || {
+            open_with(When::default());
+            column()
+        })
+    }
+    let mut app = Headless::launch(run);
+    let server = TestServer::start();
+    app.settle();
+    server.requests();
+    wake(&mut app, run, []);
+    assert_eq!(server.requests(), ["GET /tasks"]);
+}
+
+#[test]
 fn a_session_in_the_background_ends_in_time_and_the_next_one_goes_on() {
     fn run() -> Result<(), Error> {
         sync_in_background(INTERVAL, || open_with(When::default()));
