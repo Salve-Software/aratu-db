@@ -28,6 +28,10 @@ one, and `app.run(async |db| …)` awaits what is asked of it. Each app has a fo
 `settle()` waits for the work of the database, and gives up after a few seconds. A test with a lot of work awaits its last answer
 first, as the computer may be busy. No test sleeps.
 
+The clock of the app goes on faster while the computer is busy, so a test does not count what happens in a minute. It measures the
+pause between two events, which may be longer than planned, but not shorter. `python3 -B scripts/test_busy.py` runs 24 copies of
+each test at once, and is worth it after a change of what threads tell each other.
+
 ## The sync
 
 `TestServer` answers in the memory of the test, and `respond_with` takes its place for a server that breaks. `App` syncs by hand,
