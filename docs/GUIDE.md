@@ -327,6 +327,7 @@ While the app runs, the terminal tells the rest:
 | a query on `products` scans the whole table …             | add the index that it names                                            |
 | the live query … failed: cannot read a row: column `size` … | a row has a value that the type of the field does not take. Make the field an `Option`, or correct the row |
 | a row of the server does not fit into `products`: …       | the server sent `null` or another type. `db.unreadable()` has the row  |
+| unable to find application named 'Simulator'              | Xcode 27 calls it another way. Start the simulator before the app: `xcrun simctl boot "iPhone 18 Pro"` |
 
 And `db.sync_error()`, or the `reason` of a change that waits:
 
