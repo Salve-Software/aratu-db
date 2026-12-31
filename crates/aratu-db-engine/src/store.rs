@@ -332,6 +332,25 @@ impl Transaction<'_> {
         self.0.query(sql, &params, Columns::ByName, |_| Ok(()))
     }
 
+    /// Runs a query like `query`, and reads no more rows than this.
+    pub fn query_some<T: DeserializeOwned>(
+        &mut self,
+        sql: &str,
+        params: impl Into<Params>,
+        most: usize,
+    ) -> Result<Vec<T>, Error> {
+        let (params, mut rows) = (params.into(), Vec::new());
+        self.0.each_row(sql, &params, |row| {
+            rows.push(row::read(row, Columns::ByName)?);
+            Ok(if rows.len() < most {
+                ControlFlow::Continue(())
+            } else {
+                ControlFlow::Break(())
+            })
+        })?;
+        Ok(rows)
+    }
+
     /// Runs a query whose columns have the order of the fields of the struct, which is quicker than to find each by its name.
     pub fn query_in_order<T: DeserializeOwned>(
         &mut self,
