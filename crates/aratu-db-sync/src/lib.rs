@@ -12,6 +12,7 @@ mod inbox;
 mod json;
 mod meeting;
 mod merge;
+mod outbox;
 mod plan;
 mod queue;
 mod remote;
