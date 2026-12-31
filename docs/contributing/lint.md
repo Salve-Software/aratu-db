@@ -14,7 +14,6 @@ sh scripts/check.sh source     # one part, as the CI runs them side by side: the
 | `lint`         | the lints below, on this computer                                                  |
 | `lint-ios`, `lint-android`, `lint-linux` | the same for another platform, if its target is installed |
 | `test`         | see `tests.md`                                                                     |
-| `test-bundled` | the same with the SQLite that Android and Linux have, on a Mac                     |
 | `docs`         | a warning of `cargo doc`                                                           |
 
 ## Lints

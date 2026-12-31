@@ -72,10 +72,13 @@ impl List {
         self.app.settle();
     }
 
+    // On iOS a screen reader is also told of the rows next to those.
     fn in_sight(&self) -> Vec<(String, f32)> {
         let elements = self.app.elements().into_iter();
         let texts = elements.filter(|element| element.label.starts_with("Task"));
-        texts.map(|text| (text.label, text.frame[1])).collect()
+        let rows = texts.map(|text| (text.label, text.frame[1]));
+        rows.filter(|(_, top)| *top > -ROW && *top < VIEW[1])
+            .collect()
     }
 }
 

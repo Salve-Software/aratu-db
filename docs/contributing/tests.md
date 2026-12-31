@@ -12,7 +12,8 @@
 | A message of a derive macro             | `crates/aratu-db-macros/src/table/tests.rs`                    |
 | A migration                             | `crates/aratu-db-core/tests/migration/`, on a real database    |
 | A file of an older version              | `crates/aratu-db-engine/tests/files/`, which is never made anew |
-| The reload of an app during development | `scripts/test_reload.py`, on an Android device or emulator      |
+| The reload of an app during development | `scripts/test_reload.py`, on Android and in a simulator of iOS  |
+| All of it on iOS                        | `scripts/test_ios.py`, inside of the oldest iOS that is there  |
 
 A test uses the public API unless it cannot. A test that knows private parts has to change with them.
 
