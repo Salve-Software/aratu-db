@@ -2,6 +2,7 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::thread::yield_now;
 use std::time::{Duration, Instant};
 
 use aratu::{Config, Error, Headless, column, spawn};
@@ -136,6 +137,7 @@ impl App {
         });
         while answer.borrow().is_none() && start.elapsed() < LONGEST_WAIT {
             self.headless.advance(1e-3);
+            yield_now();
         }
         self.headless.settle();
         answer.borrow_mut().take().expect("an answer")
