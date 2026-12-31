@@ -11,8 +11,8 @@
 An app that works offline keeps its data on the phone and shows lists of it. Reading and writing on the UI thread drops frames,
 and after each write somebody has to remember which lists to read again.
 
-Aratu had a module for this, `aratu::database`. With `aratu-db` an app would have two, so Aratu 0.2.0 removes its own. This crate
-took over the code from Aratu at `d87c141`, and the decisions of its ADR-0071 that are repeated here.
+Aratu had a module for this, `aratu::database`. With `aratu-db` an app would have two, so Aratu 0.2.0 removes its own. This
+crate took over the code from Aratu at `d87c141`, and the decisions of its ADR-0071 that are repeated here.
 
 ## Decision
 
@@ -42,11 +42,11 @@ this needed the feature `hosted`.
 refer to them. The bundled SQLite has foreign keys on by default and Apple's has not, so a migration that creates a parent
 table again used to delete its children on Android only.
 
-**A reloaded app keeps its data.** `aratu run` loads the new version of an app beside the old one, and on Android each has its
-own copy of SQLite. The locks of SQLite do not work between two copies in one process. So in a debug build the copies take
-turns with a file lock, once for each burst, and the journal is `DELETE` instead of WAL: the copy that closes first would
-delete the `-wal` that the other one still writes to. Apple platforms do not need this, because all code of a process shares
-the SQLite of the system.
+**A reloaded app keeps its data.** `aratu run` loads the new version of an app beside the old one, and each has its own copy of
+SQLite. The locks of SQLite do not work between two copies in one process. So in a debug build the copies take turns with a file
+lock, once for each burst, and the journal is `DELETE` instead of WAL: the copy that closes first would delete the `-wal` that
+the other one still writes to. This was only needed on Android as long as apps for Apple's platforms had the SQLite of the
+system, until ADR-0008.
 
 ## Alternatives Considered
 
@@ -63,10 +63,10 @@ the SQLite of the system.
 
 - A write reaches a live list of 100 rows in 25 µs. The UI thread takes 10 µs of it, for a list of any length, as the thread of
   the database also frees the old rows. See [the measurements](../benchmarks/2026-12-30-faster-reads.md).
-- SQLite adds about 1 MB to an app for Android, by the measurements of ADR-0071. Apple platforms have it already.
+- SQLite adds about 1 MB to an app, by the measurements of ADR-0071.
 - A live query runs as a whole after every write to its tables. Long lists need pages.
 - A slow statement delays those after it.
-- During development on Android, a write waits for the disk and there is one more file beside each database.
+- During development, a write waits for the disk and there is one more file beside each database.
 - The engine only calls what Aratu promises to keep. The wait for the first rows is its `FirstAnswer`, and `is_taped` tells
   that a session is recorded, for which each job runs alone.
 
