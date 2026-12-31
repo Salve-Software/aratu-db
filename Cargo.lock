@@ -167,6 +167,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "aratu-db-sync"
+version = "0.0.0-dev"
+dependencies = [
+ "aratu",
+ "aratu-db-core",
+ "aratu-db-engine",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.27",
+]
+
+[[package]]
 name = "aratu-dev"
 version = "0.2.0"
 source = "git+https://github.com/Salve-Software/aratu?tag=v0.2.0#07ef916d5f39f0a13185865fdd1505ac1858e0bc"
