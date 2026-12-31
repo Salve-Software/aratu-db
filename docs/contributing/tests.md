@@ -22,7 +22,8 @@ A test uses the public API unless it cannot. A test that knows private parts has
 `aratu::Headless` runs an app and drives it like a user. `App` in `crates/aratu-db/tests/database/app.rs` opens a database in
 one, and `app.run(async |db| …)` awaits what is asked of it. Each app has a folder of its own, which is deleted with it.
 
-`settle()` waits for all work of the database. No test sleeps to wait for it.
+`settle()` waits for the work of the database, and gives up after a few seconds. A test with a lot of work awaits its last answer
+first, as the computer may be busy. No test sleeps.
 
 ## Sessions
 
