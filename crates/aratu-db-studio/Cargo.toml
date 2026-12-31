@@ -1,0 +1,17 @@
+[package]
+name = "aratu-db-studio"
+description = "Shows the database of an app in the browser, while the app is developed."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+tungstenite.workspace = true
+
+[lints]
+workspace = true
