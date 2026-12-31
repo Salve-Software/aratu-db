@@ -3,7 +3,7 @@
 #   sh scripts/check.sh            everything
 #   sh scripts/check.sh --lint     everything but the tests
 #   sh scripts/check.sh <part>…    some of it, as the CI does on several machines at once. The parts are
-#       source lint lint-ios lint-android lint-linux docs test
+#       source lint lint-ios lint-android lint-linux docs test page studio
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -47,6 +47,20 @@ run_part() {
         lint-linux) lint_for x86_64-unknown-linux-gnu ;;
         docs) RUSTDOCFLAGS="-D warnings" cargo doc --workspace --all-features --no-deps ;;
         test) cargo test --workspace --all-features --no-fail-fast ;;
+        page)
+            if command -v node >/dev/null; then
+                node --test crates/aratu-db-studio/tests/page/*.test.mjs
+            else
+                echo "skipped: there is no Node"
+            fi
+            ;;
+        studio)
+            if [ "$(uname)" != Darwin ] || ! command -v node >/dev/null; then
+                echo "skipped: it takes a Mac with Node and Chrome"
+            else
+                node scripts/test_studio.mjs
+            fi
+            ;;
         *)
             echo "there is no part $1" >&2
             exit 2
@@ -56,7 +70,7 @@ run_part() {
 
 lints="source lint lint-ios lint-android lint-linux docs"
 case "${1:-}" in
-    '') set -- $lints test ;;
+    '') set -- $lints test page studio ;;
     --lint) set -- $lints ;;
 esac
 for part in "$@"; do
