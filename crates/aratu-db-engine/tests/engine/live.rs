@@ -75,6 +75,19 @@ fn a_live_query_follows_a_trigger() {
 }
 
 #[test]
+fn a_live_query_follows_a_temporary_trigger_that_came_later() {
+    let (mut app, database) = app_with_notes(&["Milk"]);
+    let tags: Live<String> = database.live("SELECT name FROM tags", ());
+    database.execute(
+        "CREATE TEMP TRIGGER tagged AFTER INSERT ON main.notes BEGIN INSERT INTO tags VALUES (NEW.id, 'new'); END",
+        (),
+    );
+    database.execute(INSERT, ("Bread",));
+    app.settle();
+    assert_eq!(tags.get(), ["new"]);
+}
+
+#[test]
 fn a_live_query_follows_its_parameters() {
     let (mut app, database) = app_with_notes(&["Milk", "Bread"]);
     let search = signal(String::new());
