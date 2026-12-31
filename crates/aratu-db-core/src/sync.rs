@@ -2,3 +2,4 @@
 
 pub(crate) mod queue;
 pub(crate) mod triggers;
+pub(crate) mod upsert;

@@ -25,3 +25,4 @@ pub use seek::{Position, ranges_after};
 pub use statement::{Statement, update};
 pub use sync::queue::{ALL_COLUMNS, CREATE_QUEUE, QUEUE, QueuedChange, column_bit, queue_all_rows};
 pub use sync::triggers::{CREATE_WRITER, SET_WRITER, create_triggers};
+pub use sync::upsert::{delete_as_server, delete_row, upsert_columns};
