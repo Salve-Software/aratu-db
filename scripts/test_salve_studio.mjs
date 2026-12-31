@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Opens an app in the published Studio of `react-native-salve-db`, and asks it what the page asks. Port 7377 has to be free.
 //
-//     node scripts/test_studio.mjs [<folder of a Studio>]    without a folder it is installed into one that is deleted afterwards
+//     node scripts/test_salve_studio.mjs [<folder of a Studio>]
+//
+// Without a folder it is installed into one that is deleted afterwards.
 
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
