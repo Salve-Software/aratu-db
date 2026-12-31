@@ -4,9 +4,12 @@ use std::marker::PhantomData;
 use aratu::{Ignorable, Moment, Signal, signal, spawn};
 use aratu_db_core::Schema;
 use aratu_db_engine::{Changes, Database, Error, Live, LiveParams, Params, Pending};
+#[cfg(feature = "sync")]
+use aratu_db_sync::Syncing;
 use serde::de::DeserializeOwned;
 
-use crate::{Row, Select, Table, Transaction, UnfilteredDelete, Update, open};
+use crate::open::{self, Tables};
+use crate::{Row, Select, Table, Transaction, UnfilteredDelete, Update};
 
 /// The database of an app. It is `Copy`, like a signal, so any closure can use it. Open it once, above the `stack`.
 ///
@@ -33,6 +36,8 @@ use crate::{Row, Select, Table, Transaction, UnfilteredDelete, Update, open};
 pub struct Db {
     database: Signal<Database>,
     opening: Signal<Opening>,
+    #[cfg(feature = "sync")]
+    pub(crate) syncing: Signal<Option<Syncing>>,
     not_send: PhantomData<*const ()>,
 }
 
@@ -54,10 +59,22 @@ impl Db {
     /// start at once: they wait for the migration.
     pub fn open(name: &str, schema: Schema) -> Self {
         let database = Database::open_unversioned(name);
-        let migration = open::migrate(&database, schema);
+        Self::open_with(database, schema, |_, tables| Ok(tables))
+    }
+
+    pub(crate) fn open_with(
+        database: Database,
+        schema: Schema,
+        prepare: impl FnOnce(&mut aratu_db_engine::Transaction<'_>, Tables) -> Result<Tables, Error>
+        + Send
+        + 'static,
+    ) -> Self {
+        let migration = open::migrate(&database, schema, prepare);
         let db = Self {
             database: signal(database),
             opening: signal(Opening::Underway),
+            #[cfg(feature = "sync")]
+            syncing: signal(None),
             not_send: PhantomData,
         };
         spawn(async move {

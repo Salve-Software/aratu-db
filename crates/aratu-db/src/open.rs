@@ -15,17 +15,33 @@ const SAVE_STATE: &str = "INSERT INTO _aratu_db (key, value) \
 type Column = (String, String, String, bool, Option<String>, i64);
 type Object = (String, String, String);
 
-pub(crate) fn migrate(database: &Database, schema: Schema) -> Pending<()> {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Tables {
+    AsBefore,
+    MayDiffer,
+}
+
+pub(crate) fn migrate(
+    database: &Database,
+    schema: Schema,
+    prepare: impl FnOnce(&mut Transaction<'_>, Tables) -> Result<Tables, Error> + Send + 'static,
+) -> Pending<()> {
     database.migrate(move |tx| {
         let fingerprint = format!("{:016x}", schema.fingerprint);
         if is_migrated(tx, &fingerprint) {
-            return Ok(());
+            let is_as_before = prepare(tx, Tables::AsBefore)? == Tables::AsBefore;
+            return if is_as_before || is_migrated(tx, &fingerprint) {
+                Ok(())
+            } else {
+                tx.execute(SAVE_STATE, (fingerprint,)).map(drop)
+            };
         }
         let statements = plan_migration(&schema, &read_existing(tx)?);
         for statement in statements.map_err(|error| Error::Cancelled(error.to_string()))? {
             tx.execute(&statement, ())?;
         }
         tx.execute(CREATE_STATE, ())?;
+        prepare(tx, Tables::MayDiffer)?;
         tx.execute(SAVE_STATE, (fingerprint,))?;
         Ok(())
     })

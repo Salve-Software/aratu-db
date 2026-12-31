@@ -1,10 +1,10 @@
 # Architecture
 
 A database for apps made with Aratu. Its main boundary: **the engine runs SQL and knows no tables, and the core knows tables and
-runs no SQL.** The crate that apps use joins the two.
+runs no SQL.** The crate that apps use joins the two, and has what syncs behind a feature.
 
 ```
-app → aratu-db → aratu-db-engine → aratu, SQLite
+app → aratu-db → aratu-db-sync → aratu-db-engine → aratu, SQLite
                → aratu-db-core
                → aratu-db-macros
 ```
@@ -13,6 +13,7 @@ app → aratu-db → aratu-db-engine → aratu, SQLite
 | ----------------- | --------------------------------------------------------------- | -------------------- |
 | `aratu-db-engine` | SQLite on its own thread, live queries, pages, SQL by hand      | aratu, rusqlite      |
 | `aratu-db-core`   | the declaration of tables, migrations, and queries as SQL       | nothing              |
+| `aratu-db-sync`   | the queue, sessions, conflicts, tokens and REST, for any table  | aratu, core, engine  |
 | `aratu-db-macros` | `#[derive(Table)]`, `#[derive(Row)]` and `#[derive(ColumnEnum)]` | syn, quote           |
 | `aratu-db`        | the typed API, which is all that an app depends on              | all of these         |
 | `bench/`          | the measurements                                                | aratu-db             |
@@ -22,6 +23,7 @@ app → aratu-db → aratu-db-engine → aratu, SQLite
 
 - What needs a connection to SQLite → `aratu-db-engine`
 - What decides which SQL to run → `aratu-db-core`. It needs neither an app nor a database, so its tests are quick
+- What happens between a phone and a server → `aratu-db-sync`. It knows a row as a list of values, and no type of an app
 - A mistake that can be found while the app compiles → `aratu-db-macros`, or a type in `aratu-db`
 - A measurement → `bench/`, and its numbers in `docs/benchmarks/`
 
@@ -41,8 +43,15 @@ app → aratu-db → aratu-db-engine → aratu, SQLite
 - A migration changes everything or nothing, and never deletes a column (ADR-0003).
 - A file of `aratu::database` opens with the same rows (ADR-0001).
 
+**Sync**
+
+- A write and its entry in the queue are in one transaction (ADR-0009).
+- What the user did last is never lost without being kept in `db.discarded` (ADR-0011).
+- One session runs at a time for each file, whoever asks for it (ADR-0010).
+- A token is in no file, no message and no recorded session (ADR-0012).
+
 **API**
 
 - An app depends on `aratu-db` alone. Names of other crates do not appear in its code.
 - What can be checked by the compiler is checked by the compiler, with a message that says what to write instead.
-- An app does not pay for a feature that it does not use.
+- An app does not pay for what it does not use: `sync` is a feature, which is off.

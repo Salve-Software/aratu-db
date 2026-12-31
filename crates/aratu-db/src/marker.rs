@@ -13,6 +13,9 @@ pub struct BySignal;
 pub struct ByMemo;
 #[derive(Debug)]
 pub struct ByClosure;
+#[cfg(feature = "sync")]
+#[derive(Debug)]
+pub struct ByUser;
 
 /// A query without a `limit` and an `offset`.
 #[derive(Debug)]

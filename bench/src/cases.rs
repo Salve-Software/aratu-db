@@ -1,5 +1,7 @@
 //! One case alone, for `scripts/cost.py` to count its instructions.
 
+mod synced;
+
 use std::hint::black_box;
 
 use aratu::{Headless, Scope, scope, spawn};
@@ -9,7 +11,7 @@ use aratu_db::{Error, Live, Pages, Transaction};
 use crate::tasks::{Task, task, tasks};
 
 const NEW: i64 = 1_000_000;
-const CASES: [Case; 16] = [
+const CASES: [Case; 20] = [
     Case("build a query", 100_000, build_queries),
     Case("open a file", 200, open_files),
     Case("await a query", 1_000, await_queries),
@@ -26,6 +28,10 @@ const CASES: [Case; 16] = [
     Case("follow a write with a page of 100", 400, follow_a_page),
     Case("follow a write with 10 pages of 100", 100, follow_ten_pages),
     Case("load the next page of 50", 190, load_pages),
+    Case("insert a row that syncs", 20_000, synced::insert_rows),
+    Case("update a row that syncs", 20_000, synced::update_rows),
+    Case("send a row to a server", 2_000, synced::send_rows),
+    Case("fetch 100 rows of a server", 200, synced::fetch_rows),
 ];
 
 // The rounds are as many as it takes for the work of the case to be more than that of preparing it.

@@ -8,13 +8,23 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[features]
+# Sends what the app wrote to a server, and fetches what changed there.
+sync = ["dep:aratu-db-sync"]
+
 [dependencies]
 aratu.workspace = true
 aratu-db-core.workspace = true
 aratu-db-engine.workspace = true
 aratu-db-macros.workspace = true
+aratu-db-sync = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
+
+[[test]]
+name = "sync"
+path = "tests/sync/main.rs"
+required-features = ["sync"]
 
 [lints]
 workspace = true

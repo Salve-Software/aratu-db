@@ -28,7 +28,7 @@ The entry keeps its place, so the order is that of the first change.
 sent, so a text that was typed letter by letter is sent once.
 
 **An entry knows which version of the server was changed**, by its `updated_at`. A session fetches again what it has just sent.
-Without this the answer would look like a change of somebody else.
+Without this the answer would look like a change of somebody else (ADR-0011).
 
 **What the sync writes is not queued.** A temporary table with one row says who is writing, and each trigger asks it.
 
@@ -63,7 +63,7 @@ In a program with SQLite alone, in µs for each row, 10,000 rows in a transactio
 ## Consequences
 
 - A write into a table that syncs takes about half as long again: 7.0 µs instead of 4.1 for an insert among 10,000, and 29
-  instead of 19 alone. It is done by the thread of the database.
+  instead of 19 alone ([measurements](../benchmarks/2026-12-31-sync.md)). It is done by the thread of the database.
 - A program other than the app writes into the file without the queue knowing.
 - A table has 63 bits. From the 63rd column on they share the last one, and are sent together.
 - The queue is a table of the app's file, so an app can ask it by SQL. `db.unsent::<Task>()` does.

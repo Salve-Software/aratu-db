@@ -11,6 +11,7 @@
 | A mistake that must not compile         | `crates/aratu-db/src/refused.rs`                               |
 | A message of a derive macro             | `crates/aratu-db-macros/src/table/tests.rs`                    |
 | A migration                             | `crates/aratu-db-core/tests/migration/`, on a real database    |
+| The sync                                | `crates/aratu-db/tests/sync/`, with a `TestServer` in memory   |
 | A file of an older version              | `crates/aratu-db-engine/tests/files/`, which is never made anew |
 | The reload of an app during development | `scripts/test_reload.py`, on Android and in a simulator of iOS  |
 | All of it on iOS                        | `scripts/test_ios.py`, inside of the oldest iOS that is there  |
@@ -24,6 +25,12 @@ one, and `app.run(async |db| …)` awaits what is asked of it. Each app has a fo
 
 `settle()` waits for the work of the database, and gives up after a few seconds. A test with a lot of work awaits its last answer
 first, as the computer may be busy. No test sleeps.
+
+## The sync
+
+`TestServer` answers in the memory of the test, and `respond_with` takes its place for a server that breaks. `App` syncs by hand,
+unless its server has a `When`. `random.rs` lets a phone, a server and a network do anything, with every number of `SEED` and
+`SEEDS`, and asks whether both have the same rows in the end. A new kind of trouble belongs there.
 
 ## Sessions
 
