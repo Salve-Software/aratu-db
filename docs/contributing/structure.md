@@ -9,6 +9,8 @@ limits.
 - **One concept for each file**, which its name states. No `utils`, `helpers`, `common` or `misc`.
 - **Children go in a folder next to the module**: `select.rs` and `select/after.rs`. No `mod.rs`.
 - **The same order in every file:** types, public functions, `impl` blocks, private functions, tests.
+- **The page of the Studio** has the same limits: one component or one subject for each file of `page/`, in lines of 130
+  characters at most. What others wrote is in `page/library/`, as it came.
 
 ## Functions
 

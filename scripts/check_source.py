@@ -7,6 +7,7 @@ import subprocess
 import sys
 
 MOST_LINES = 800
+LONGEST_LINE = 130
 MOST_DOC_LINES = 2
 LINES_PER_WHY = 100
 
@@ -20,9 +21,14 @@ IMPL = re.compile(r"(unsafe )?impl(<.*?>)? (.* for )?&?(\w+::)*(?P<type>\w+)")
 INNER_CRATE = re.compile(r"\baratu_(ui|system|reactive|scene|shell|render)\b")
 
 
-def sources():
-    listed = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "*.rs"], capture_output=True, text=True, check=True)
+def sources(*kinds):
+    listed = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", *kinds], capture_output=True, text=True, check=True)
     return [path for path in map(pathlib.Path, listed.stdout.splitlines()) if path.exists()]
+
+
+def of_the_page():
+    """What the Studio shows and what tests it, but for what others wrote."""
+    return [path for path in sources("*.js", "*.mjs", "*.css") if "library" not in path.parts]
 
 
 def crate_of(path):
@@ -119,8 +125,18 @@ def check_lines(path, lines):
             yield where, "use the crate `aratu`", line.strip()
 
 
+def check_page(path, lines):
+    if len(lines) > MOST_LINES + 1:
+        yield str(path), f"{len(lines) - 1} lines, more than {MOST_LINES}", "split it by subject"
+    for number, line in enumerate(lines, 1):
+        if len(line) > LONGEST_LINE:
+            yield f"{path}:{number}", f"{len(line)} characters, more than {LONGEST_LINE}", line.strip()[:60]
+
+
 def problems():
-    texts = {path: path.read_text().split("\n") for path in sources()}
+    for path in of_the_page():
+        yield from check_page(path, path.read_text().split("\n"))
+    texts = {path: path.read_text().split("\n") for path in sources("*.rs")}
     types = {}
     for path, lines in texts.items():
         types.setdefault(crate_of(path), {}).update(visibility(lines))
