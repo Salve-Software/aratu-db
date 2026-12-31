@@ -118,7 +118,7 @@ dependencies = [
 
 [[package]]
 name = "aratu-db"
-version = "0.0.0-dev"
+version = "0.1.0-beta.3"
 dependencies = [
  "aratu",
  "aratu-db-core",
@@ -130,7 +130,7 @@ dependencies = [
 
 [[package]]
 name = "aratu-db-bench"
-version = "0.0.0-dev"
+version = "0.1.0-beta.3"
 dependencies = [
  "aratu",
  "aratu-db",
@@ -139,14 +139,14 @@ dependencies = [
 
 [[package]]
 name = "aratu-db-core"
-version = "0.0.0-dev"
+version = "0.1.0-beta.3"
 dependencies = [
  "rusqlite",
 ]
 
 [[package]]
 name = "aratu-db-engine"
-version = "0.0.0-dev"
+version = "0.1.0-beta.3"
 dependencies = [
  "aratu",
  "foldhash",
@@ -159,7 +159,7 @@ dependencies = [
 
 [[package]]
 name = "aratu-db-macros"
-version = "0.0.0-dev"
+version = "0.1.0-beta.3"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2216,7 +2216,7 @@ dependencies = [
 
 [[package]]
 name = "tasks"
-version = "0.0.0-dev"
+version = "0.1.0-beta.3"
 dependencies = [
  "aratu",
  "aratu-db",
