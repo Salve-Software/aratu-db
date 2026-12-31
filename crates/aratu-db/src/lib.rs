@@ -1,5 +1,7 @@
 //! Typed SQLite tables and live queries for apps made with Aratu.
 
+#![forbid(unsafe_code)]
+
 mod advice;
 mod assigned;
 mod column;

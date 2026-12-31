@@ -1,0 +1,123 @@
+use aratu::Headless;
+use aratu::explorer::Explorer;
+
+use super::run;
+
+fn open() -> Headless {
+    let mut app = Headless::launch(run);
+    app.settle();
+    app
+}
+
+fn add(app: &mut Headless, title: &str) {
+    app.tap("New task");
+    app.settle();
+    app.tap("Title");
+    app.type_text(title);
+    app.tap("Add");
+    app.settle();
+}
+
+fn titles(app: &Headless) -> Vec<String> {
+    let texts = app.read().into_iter();
+    let known = ["Milk", "Bread", "Apples"];
+    texts
+        .filter(|text| known.contains(&text.as_str()))
+        .collect()
+}
+
+#[test]
+fn a_new_task_is_the_first_one() {
+    let mut app = open();
+    assert!(app.find("No tasks").is_some());
+    add(&mut app, "Milk");
+    add(&mut app, "Bread");
+    assert!(app.find("No tasks").is_none());
+    assert_eq!(titles(&app), ["Bread", "Milk"]);
+    assert!(app.find("2 open").is_some());
+}
+
+#[test]
+fn tasks_are_found_by_their_state_and_their_title() {
+    let mut app = open();
+    for title in ["Milk", "Apples", "Bread"] {
+        add(&mut app, title);
+    }
+    app.tap("Finish Milk");
+    app.settle();
+    assert!(app.find("2 open").is_some());
+    app.tap("Open");
+    app.settle();
+    assert_eq!(titles(&app), ["Bread", "Apples"]);
+    app.tap("Change the order");
+    app.settle();
+    assert_eq!(titles(&app), ["Apples", "Bread"]);
+    app.tap("Done");
+    app.settle();
+    assert_eq!(titles(&app), ["Milk"]);
+    app.tap("All");
+    app.tap("Search");
+    app.type_text("b");
+    app.settle();
+    assert_eq!(titles(&app), ["Bread"]);
+}
+
+#[test]
+fn a_task_is_renamed_finished_and_deleted() {
+    let mut app = open();
+    add(&mut app, "Milk");
+    app.tap("Milk");
+    app.settle();
+    app.tap("Title");
+    app.type_text(" and bread");
+    app.tap("Done");
+    app.go_back();
+    app.settle();
+    assert!(app.find("Reopen Milk and bread").is_some());
+    app.act("Milk and bread", "Delete");
+    app.settle();
+    assert!(app.find("No tasks").is_some());
+}
+
+#[test]
+fn a_list_of_many_tasks_loads_them_as_it_is_scrolled() {
+    let mut app = open();
+    app.tap("Add 10,000 tasks");
+    app.settle();
+    assert!(app.find("10,000 open").is_some());
+    app.scroll_to("Task 150");
+    assert!(app.find("Finish Task 150").is_some());
+
+    app.tap("Search");
+    app.type_text("ta");
+    app.settle();
+    assert!(
+        app.find("Finish Task 1").is_some(),
+        "the list is at its start"
+    );
+}
+
+#[test]
+fn tasks_are_there_when_the_app_is_opened_again() {
+    let mut app = open();
+    add(&mut app, "Milk");
+    app.relaunch(run);
+    app.settle();
+    assert_eq!(titles(&app), ["Milk"]);
+}
+
+#[test]
+fn a_slow_phone_never_says_that_there_are_no_tasks() {
+    let mut app = open();
+    add(&mut app, "Milk");
+    Headless::set_slow_disk(true);
+    app.relaunch(run);
+    assert!(titles(&app).is_empty() && app.find("No tasks").is_none());
+    app.settle();
+    assert_eq!(titles(&app), ["Milk"]);
+}
+
+#[test]
+fn nothing_is_wrong_for_somebody_who_tries_everything() {
+    Explorer::new(run).steps(300).explore();
+}

@@ -84,7 +84,9 @@ version = "0.0.0-dev"
 source = "git+https://github.com/Salve-Software/aratu?rev=4a38121ca0989d393c5187e1fae9366d6777ff7d#4a38121ca0989d393c5187e1fae9366d6777ff7d"
 dependencies = [
  "aratu-android",
+ "aratu-components",
  "aratu-dylib",
+ "aratu-explorer",
  "aratu-system",
  "aratu-ui",
 ]
@@ -104,6 +106,14 @@ dependencies = [
  "ndk-sys",
  "raw-window-handle",
  "sys-locale",
+]
+
+[[package]]
+name = "aratu-components"
+version = "0.0.0-dev"
+source = "git+https://github.com/Salve-Software/aratu?rev=4a38121ca0989d393c5187e1fae9366d6777ff7d#4a38121ca0989d393c5187e1fae9366d6777ff7d"
+dependencies = [
+ "aratu-ui",
 ]
 
 [[package]]
@@ -166,10 +176,20 @@ name = "aratu-dylib"
 version = "0.0.0-dev"
 source = "git+https://github.com/Salve-Software/aratu?rev=4a38121ca0989d393c5187e1fae9366d6777ff7d#4a38121ca0989d393c5187e1fae9366d6777ff7d"
 dependencies = [
+ "aratu-components",
  "aratu-dev",
  "aratu-system",
  "aratu-ui",
  "libloading",
+]
+
+[[package]]
+name = "aratu-explorer"
+version = "0.0.0-dev"
+source = "git+https://github.com/Salve-Software/aratu?rev=4a38121ca0989d393c5187e1fae9366d6777ff7d#4a38121ca0989d393c5187e1fae9366d6777ff7d"
+dependencies = [
+ "aratu-ui",
+ "serde_json",
 ]
 
 [[package]]
@@ -2192,6 +2212,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8eab9a99a024a169fe8a903cf9d4a3b3601109bcc13bd9e3c6fff259138626c4"
 dependencies = [
  "libc",
+]
+
+[[package]]
+name = "tasks"
+version = "0.0.0-dev"
+dependencies = [
+ "aratu",
+ "aratu-db",
+ "serde",
 ]
 
 [[package]]

@@ -16,6 +16,7 @@ app → aratu-db → aratu-db-engine → aratu, SQLite
 | `aratu-db-macros` | `#[derive(Table)]`, `#[derive(Row)]` and `#[derive(ColumnEnum)]` | syn, quote           |
 | `aratu-db`        | the typed API, which is all that an app depends on              | all of these         |
 | `bench/`          | the measurements                                                | aratu-db             |
+| `examples/`       | apps that show how the parts fit together, and are used in tests | aratu, aratu-db      |
 
 ## Where code goes
 
