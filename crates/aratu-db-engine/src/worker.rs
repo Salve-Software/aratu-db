@@ -47,8 +47,8 @@ pub(crate) struct Worker {
 }
 
 impl Worker {
-    pub(crate) fn open(path: &Path, migrations: Migrations) -> Self {
-        let store = Store::open(path).and_then(|mut store| {
+    pub(crate) fn open(path: &Path, can_reload: bool, migrations: Migrations) -> Self {
+        let store = Store::open(path, can_reload).and_then(|mut store| {
             if let Some(migrations) = migrations {
                 store.migrate(migrations)?;
             }

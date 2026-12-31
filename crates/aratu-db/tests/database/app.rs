@@ -2,9 +2,12 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::time::{Duration, Instant};
 
 use aratu::{Config, Error, Headless, column, spawn};
 use aratu_db::{Db, Schema};
+
+const LONGEST_WAIT: Duration = Duration::from_mins(1);
 
 type Opened = Rc<RefCell<Option<Db>>>;
 
@@ -48,11 +51,14 @@ impl App {
     }
 
     pub(crate) fn run<A: 'static>(&mut self, work: impl AsyncFnOnce(Db) -> A + 'static) -> A {
-        let (db, answer) = (self.db(), Rc::new(RefCell::new(None)));
+        let (db, answer, start) = (self.db(), Rc::new(RefCell::new(None)), Instant::now());
         let place = Rc::clone(&answer);
         spawn(async move {
             *place.borrow_mut() = Some(work(db).await);
         });
+        while answer.borrow().is_none() && start.elapsed() < LONGEST_WAIT {
+            self.headless.advance(1e-6);
+        }
         self.headless.settle();
         answer.borrow_mut().take().expect("an answer")
     }

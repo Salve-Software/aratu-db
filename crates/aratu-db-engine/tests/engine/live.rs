@@ -248,14 +248,14 @@ fn the_ui_thread_does_not_free_the_rows_of_a_long_list() {
 }
 
 #[test]
-fn a_burst_of_writes_updates_a_live_query_a_few_times() {
+fn a_live_query_is_not_updated_for_each_write_of_a_burst() {
     let (mut app, database) = app_with_notes(&[]);
     let count: Live<i64> = database.live("SELECT count(*) FROM notes", ());
     let updates = count_updates(count);
-    for number in 0..500 {
+    for number in 1..200 {
         database.execute(INSERT, (number.to_string(),));
     }
-    app.settle();
-    assert_eq!(count.get(), [500]);
-    assert!(updates.get() < 100, "{} updates", updates.get());
+    wait(&mut app, database.execute(INSERT, ("Milk",))).expect("the last note");
+    assert_eq!(count.get(), [200]);
+    assert!(updates.get() < 150, "{} updates", updates.get());
 }

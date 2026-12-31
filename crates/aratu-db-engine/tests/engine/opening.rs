@@ -41,6 +41,7 @@ fn an_open_database_runs_the_migrations_that_it_lacks() {
     let mut app = app();
     let first = Database::open("notes.db", &NOTES[..1]);
     let tags: Live<String> = first.live("SELECT name FROM tags", ());
+    app.settle();
     assert!(tags.error().is_some());
     let _second = Database::open("notes.db", NOTES);
     app.settle();
