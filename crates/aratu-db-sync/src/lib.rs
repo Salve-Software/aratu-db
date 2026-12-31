@@ -5,17 +5,23 @@
 mod account;
 mod base64;
 mod client;
+mod discarded;
 mod error;
 mod json;
 mod merge;
 mod plan;
+mod queue;
 mod remote;
 mod rest;
 mod row;
 mod rule;
+mod setup;
+mod state;
+mod table;
 
 pub use account::{OAuth2, SignIn, Tokens};
 pub use client::{Call, Client};
+pub use discarded::{DISCARDED, as_json};
 pub use error::SyncError;
 pub use json::Dates;
 pub use plan::TablePlan;
@@ -23,6 +29,7 @@ pub use remote::{Answer, Current, Remote};
 pub use rest::{Rest, is_date};
 pub use row::{Change, Fetched, Outgoing, Page, ServerRow};
 pub use rule::{Rule, Side};
+pub use setup::BEFORE;
 
 fn quote(text: &str) -> String {
     format!("'{}'", text.replace('\'', "''"))
