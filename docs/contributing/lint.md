@@ -14,6 +14,8 @@ sh scripts/check.sh source     # one part, as the CI runs them side by side: the
 | `lint`         | the lints below, on this computer                                                  |
 | `lint-ios`, `lint-android`, `lint-linux` | the same for another platform, if its target is installed |
 | `test`         | see `tests.md`                                                                     |
+| `page`         | what the page of the Studio keeps and its SQL, if there is Node 22                  |
+| `studio`       | the page with a real app, on a Mac with Chrome. Port 7377 has to be free           |
 | `docs`         | a warning of `cargo doc`                                                           |
 
 ## Lints

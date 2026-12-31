@@ -114,7 +114,9 @@ Two things are not the same:
 
 ## Studio
 
-The same program opens both: `npx @salve-software/salve-db-studio`. An app needs the feature `studio`, and connects by itself in
-development. A release build has nothing of it.
+aratu-db has a Studio of its own, `aratu-db-studio`, which knows what the app declares. [Step
+9](GUIDE.md#9-look-into-the-database) of the guide says how to install it. An app needs the feature `studio`, and connects by
+itself in development. A release build has nothing of it. The messages are the same, so `npx @salve-software/salve-db-studio`
+opens the app too.
 
 The R8 rules and the pod header of #147 are not needed, as Aratu's tool builds the app.

@@ -15,6 +15,14 @@ def problems_in(text, path=FILE):
 
 
 class CheckSource(unittest.TestCase):
+    def test_a_file_of_the_page_is_short_and_so_are_its_lines(self):
+        def refused(*lines):
+            return [problem for _, problem, _ in check_source.check_page(pathlib.Path("page/grid.js"), lines)]
+
+        self.assertEqual(refused("a" * 130, "// Fine."), [])
+        self.assertEqual(refused("a" * 131), ["131 characters, more than 130"])
+        self.assertEqual(refused(*[""] * 802), ["801 lines, more than 800"])
+
     def test_a_public_item_can_have_two_lines_of_documentation(self):
         self.assertEqual(problems_in("/// Opens a file.\n/// Twice is fine.\npub fn open() {}"), [])
         self.assertEqual(problems_in("/// One.\n/// Two.\n/// Three.\npub fn open() {}"), ["doc comment of more than 2 lines"])

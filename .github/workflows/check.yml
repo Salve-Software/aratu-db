@@ -33,7 +33,7 @@ jobs:
       matrix:
         include:
           - name: Source, lints and documentation
-            parts: source lint docs
+            parts: source lint docs page
           - name: Lints for Android
             parts: lint-android
             target: aarch64-linux-android
@@ -63,7 +63,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/part
         with:
-          parts: lint lint-ios test
+          parts: lint lint-ios test studio
           target: aarch64-apple-ios-sim
 
   messages:

@@ -6,6 +6,7 @@ use aratu_db_engine::{Error, Transaction, Value};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value as Json, json};
 
+use crate::columns::{Declared, told_of};
 use crate::shown::ShownRow;
 use crate::typed::{as_it_is, value_for};
 
@@ -74,7 +75,7 @@ impl Command {
             "listTables" => self.rows(tx, TABLES, Vec::new()),
             "tableInfo" => {
                 let sql = format!("PRAGMA table_info({})", quoted(&self.table));
-                self.rows(tx, &sql, Vec::new())
+                self.answer(told_of(tx.query(&sql, ())?, known))
             }
             "queryRows" => {
                 let sql = format!("SELECT * FROM {} LIMIT ?1 OFFSET ?2", quoted(&self.table));
@@ -208,19 +209,14 @@ impl Command {
     }
 }
 
-fn kind_of(table: &TableSchema, column: &str) -> Option<ColumnKind> {
-    let mut columns = table.columns.iter();
-    let column = columns.find(|known| known.name == column);
-    column.map(|column| column.kind)
-}
-
 // SQLite gives a number itself. In a table that syncs that could be one that the server gives to another row.
 fn new_key(
     tx: &mut Transaction<'_>,
     table: &TableSchema,
     random: [u64; 2],
 ) -> Result<Option<Value>, Error> {
-    Ok(match kind_of(table, table.primary_key) {
+    let key = Declared::of(table, table.primary_key).map(|key| key.kind);
+    Ok(match key {
         Some(ColumnKind::Text) => Some(new_text_key(Moment::now().unix_millis(), random).into()),
         _ if tx.query::<bool>(SYNCS, ())? == [true] => Some(new_number_key(random).into()),
         _ => None,
@@ -229,7 +225,8 @@ fn new_key(
 
 fn clock_of(table: &TableSchema) -> Option<(&'static str, Value)> {
     let (clock, now) = (table.clock?, Moment::now());
-    let is_number = kind_of(table, clock) == Some(ColumnKind::Integer);
+    let clock_kind = Declared::of(table, clock)?.kind;
+    let is_number = clock_kind == ColumnKind::Integer;
     let now = if is_number {
         now.unix_millis().into()
     } else {

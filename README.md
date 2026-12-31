@@ -110,8 +110,22 @@ db.transaction(|tx| {
 
 **SQL by hand**, for what the typed queries do not have. It is followed too: `db.live("SELECT …", params)`.
 
-**Advice while you develop.** A query that reads or sorts a whole large table says which index would help. And a page in the
-browser shows the tables, and lets you change a row: `npx @salve-software/salve-db-studio`.
+**Advice while you develop.** A query that reads or sorts a whole large table says which index would help.
+
+**A Studio.** A page in the browser shows the tables of the app that you develop, and its rows as the app writes them. You can
+change them there, and run SQL:
+
+```sh
+cargo install --locked --git https://github.com/Salve-Software/aratu-db --tag v0.1.2 aratu-db-studio
+aratu-db-studio
+```
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/studio-dark.webp">
+    <img src="docs/assets/studio-light.webp" width="860" alt="The products of an app, under a yellow header with a red claw">
+  </picture>
+</p>
 
 ## How fast it is
 
@@ -135,7 +149,7 @@ within 3 ms, besides the time of the network.
 ```toml
 [dependencies]
 aratu = { git = "https://github.com/Salve-Software/aratu", tag = "v0.2.0", features = ["components"] }
-aratu-db = { git = "https://github.com/Salve-Software/aratu-db", tag = "v0.1.1", features = ["sync"] }
+aratu-db = { git = "https://github.com/Salve-Software/aratu-db", tag = "v0.1.2", features = ["sync"] }
 serde = { version = "1", features = ["derive"] }
 ```
 

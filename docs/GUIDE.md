@@ -35,7 +35,7 @@ first screen, and can go once you have one of your own.
 `Cargo.toml` is the `package.json` of Rust. Add these two lines to its `[dependencies]`:
 
 ```toml
-aratu-db = { git = "https://github.com/Salve-Software/aratu-db", tag = "v0.1.1", features = ["background", "studio"] }
+aratu-db = { git = "https://github.com/Salve-Software/aratu-db", tag = "v0.1.2", features = ["background", "studio"] }
 serde_json = "1"
 ```
 
@@ -290,14 +290,29 @@ app that the user has swiped away. A push without a title makes the app sync too
 
 ## 9. Look into the database
 
-With the feature `studio`, and only while you develop:
+The Studio is a program that you install once:
 
 ```sh
-npx @salve-software/salve-db-studio
+cargo install --locked --git https://github.com/Salve-Software/aratu-db --tag v0.1.2 aratu-db-studio
+aratu-db-studio
 ```
 
-A page opens in the browser, with the tables of the app, their rows, and what waits for the server. If you change a row there, the
-app shows it and sends it. A real phone has to know the address of your computer: `ARATU_DB_STUDIO=192.168.1.20 aratu run ios`.
+A page opens in the browser. An app with the feature `studio` shows up there by itself while you develop it, with its tables,
+their rows, and how many changes wait for the server. A row that the app writes changes on the page too. What you change there,
+the app shows and sends:
+
+- Click a value twice, or press Enter, to write another one. `Save` sends it to the app.
+- `New row`, or the arrows at the end of a row, open it as a form.
+- A click on the name of a column sorts by it.
+- `SQL` runs what you write.
+
+For a real phone the program has to let your network in, and the app has to know the address of your computer, which the program
+tells:
+
+```sh
+aratu-db-studio --phone
+ARATU_DB_STUDIO=192.168.1.20 aratu run ios
+```
 
 ## 10. Test it
 
