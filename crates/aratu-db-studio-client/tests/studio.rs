@@ -1,4 +1,4 @@
-//! A page asks an app without a window, by the messages of `@salve-software/salve-db-studio`.
+//! The Studio asks an app without a window.
 
 #![cfg(debug_assertions)]
 
@@ -43,7 +43,7 @@ const TASKS: TableSchema = TableSchema {
 const SCHEMA: &[&str] = &[
     "CREATE TABLE tasks (id TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL, is_done INTEGER NOT NULL DEFAULT 0, \
         size INTEGER, updated_at TEXT NOT NULL, deleted_at TEXT)",
-    "CREATE TABLE _internal (key TEXT)",
+    "CREATE TABLE _internal (id INTEGER PRIMARY KEY, key TEXT)",
 ];
 
 #[derive(Clone, Default)]
@@ -169,7 +169,9 @@ fn the_page_reads_tables_columns_and_rows() {
     );
     let columns = studio.ask(json!({ "type": "tableInfo", "table": "tasks" }));
     let columns = columns.expect("the columns");
-    let id = json!({ "cid": 0, "name": "id", "type": "TEXT", "notnull": 1, "dflt_value": null, "pk": 1 });
+    let id = json!({
+        "cid": 0, "name": "id", "type": "TEXT", "notnull": 1, "dflt_value": null, "pk": 1, "kind": "text", "isMade": true,
+    });
     assert_eq!(
         (columns.as_array().map(Vec::len), &columns[0]),
         (Some(6), &id)
@@ -186,6 +188,31 @@ fn the_page_reads_tables_columns_and_rows() {
         .map(|row| &row["id"])
         .collect();
     assert_eq!(ids, ["b", "c"]);
+}
+
+#[test]
+fn a_column_is_told_as_the_app_declares_it() {
+    let mut studio = Studio::open();
+    let mut told = |table: &str| {
+        let columns = studio.ask(json!({ "type": "tableInfo", "table": table }));
+        let columns = columns.expect("the columns");
+        let columns = columns.as_array().expect("a list").iter();
+        let told = columns.map(|column| (column["kind"].clone(), column["isMade"] == true));
+        told.collect::<Vec<_>>()
+    };
+    let expected = [
+        ("text", true),
+        ("text", false),
+        ("boolean", false),
+        ("integer", false),
+        ("date", true),
+        ("date", false),
+    ];
+    assert_eq!(
+        told("tasks"),
+        expected.map(|(kind, is_made)| (json!(kind), is_made))
+    );
+    assert_eq!(told("_internal"), [(Json::Null, true), (Json::Null, false)]);
 }
 
 #[test]
@@ -271,7 +298,10 @@ fn sql_by_hand_returns_its_rows_and_not_too_many() {
         run("SELECT 1 AS b, 'x' AS a"),
         Ok(json!([{ "b": 1, "a": "x" }]))
     );
-    assert_eq!(run("INSERT INTO _internal VALUES ('a')"), Ok(json!([])));
+    assert_eq!(
+        run("INSERT INTO _internal (key) VALUES ('a')"),
+        Ok(json!([]))
+    );
     assert_eq!(
         run("SELECT count(*) AS count FROM _internal"),
         Ok(json!([{ "count": 1 }]))

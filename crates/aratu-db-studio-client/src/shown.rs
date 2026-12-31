@@ -17,6 +17,18 @@ pub(crate) struct ShownRow(pub(crate) Vec<(String, Json)>);
 
 struct Columns;
 
+impl ShownRow {
+    pub(crate) fn get(&self, name: &str) -> Option<&Json> {
+        let mut columns = self.0.iter();
+        let column = columns.find(|(known, _)| known == name);
+        column.map(|(_, value)| value)
+    }
+
+    pub(crate) fn text(&self, name: &str) -> &str {
+        self.get(name).and_then(Json::as_str).unwrap_or_default()
+    }
+}
+
 impl<'de> Visitor<'de> for Columns {
     type Value = ShownRow;
 
