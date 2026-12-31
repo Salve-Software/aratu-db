@@ -93,7 +93,8 @@ impl<T, V: Field<Base = String>> Column<T, V> {
         self.compare(Comparison::Like, pattern.into_operand())
     }
 
-    /// Finds a text anywhere in the column, as for a search field. It ignores the case of ASCII letters.
+    /// Finds a text anywhere in the column, as for a search field. It ignores the case of ASCII letters. In a large table it is
+    /// much faster with an index of the order and this column, as `[updated_at, title]`.
     pub fn contains<Marker>(self, text: impl IntoOperand<String, Marker>) -> Condition<T> {
         let text = text.into_operand().map(escape_wildcards);
         Condition::new(Node::Contains(self.name, text))
