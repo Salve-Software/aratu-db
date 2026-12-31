@@ -16,6 +16,9 @@ const METHODS: [Method; 5] = [
     Method::Delete,
 ];
 
+// A busy Mac opens connections by which it sends nothing.
+const LONGEST_SILENCE: Duration = Duration::from_millis(200);
+
 pub(crate) fn serve(fill: impl FnOnce(&TestServer) + Send + 'static) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").expect("a free port");
     let address = listener.local_addr().expect("the port");
@@ -24,6 +27,8 @@ pub(crate) fn serve(fill: impl FnOnce(&TestServer) + Send + 'static) -> String {
         fill(&server);
         for (number, connection) in listener.incoming().enumerate() {
             let mut connection = connection.expect("a connection");
+            let limit = connection.set_read_timeout(Some(LONGEST_SILENCE));
+            limit.expect("a connection that ends");
             let Some(request) = read(&connection) else {
                 continue;
             };

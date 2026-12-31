@@ -1,5 +1,5 @@
 use aratu::fetch;
-use aratu::net::{Method, Request, reach_servers};
+use aratu::net::{Error, Method, Request, reach_servers, respond_with};
 use aratu_db::prelude::*;
 use aratu_db::{Report, SyncError, TestServer, When};
 use serde_json::json;
@@ -101,15 +101,15 @@ fn one_table_can_be_synced_alone() {
 #[test]
 fn a_table_that_fails_does_not_hold_up_the_others() {
     let mut app = App::open();
-    app.server.add("/projects", json!({ "name": "Home" }));
     add_tasks(&app, 1);
-    app.server.refuse(400, "no");
-    let error = app.sync().expect_err("the projects failed");
-    let refused = SyncError::Refused {
-        status: 400,
-        message: "no".into(),
-    };
-    assert_eq!(error, refused);
+    let server = app.server.clone();
+    respond_with(move |request: &Request| {
+        if request.url.contains("/projects") {
+            return Err(Error::Unreachable);
+        }
+        Ok(server.answer_to(request))
+    });
+    assert_eq!(app.sync(), Err(SyncError::Unreachable));
     assert_eq!(app.titles(), ["Task 0"]);
 }
 

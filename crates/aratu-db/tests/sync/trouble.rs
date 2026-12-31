@@ -2,12 +2,13 @@
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::time::Duration;
 
-use aratu::net::{Error, Method, Request, Response, respond_with};
+use aratu::net::{Error, Method, Request, Response, respond_after, respond_with};
 use aratu_db::SyncError;
 use serde_json::{Value as Json, json};
 
-use crate::app::{App, task};
+use crate::app::{App, last_write_wins, task};
 
 fn app_with_five_tasks() -> App {
     let mut app = App::open();
@@ -76,6 +77,25 @@ fn one_row_that_the_server_fails_with_does_not_hold_up_the_others() {
     });
     let report = app.sync().expect("a session");
     assert_eq!((report.sent, report.refused), (4, 1));
+}
+
+#[test]
+fn a_request_may_take_as_long_as_the_app_allows() {
+    let answer_slowly = || {
+        respond_after(Duration::from_secs(2), |_: &Request| {
+            Ok(Response {
+                status: 200,
+                body: "[]".into(),
+                ..Response::default()
+            })
+        });
+    };
+    let mut patient = App::open();
+    answer_slowly();
+    patient.sync().expect("a session");
+    let mut hasty = App::open_with(|| last_write_wins().timeout(Duration::from_secs(1)));
+    answer_slowly();
+    assert_eq!(hasty.sync(), Err(SyncError::TimedOut));
 }
 
 #[test]

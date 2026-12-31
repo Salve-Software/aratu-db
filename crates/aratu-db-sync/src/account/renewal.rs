@@ -1,6 +1,6 @@
 //! How a token is sent, and where the server gives another one.
 
-use serde_json::Value as Json;
+use serde_json::{Value as Json, json};
 
 use super::Tokens;
 use crate::SyncError;
@@ -19,6 +19,7 @@ pub struct OAuth2 {
 struct Renewal {
     path: String,
     client: Option<String>,
+    request: String,
     access: String,
     refresh: String,
 }
@@ -31,6 +32,7 @@ impl OAuth2 {
             renewal: Some(Renewal {
                 path: path.to_owned(),
                 client: None,
+                request: "refreshToken".to_owned(),
                 access: "accessToken".to_owned(),
                 refresh: "refreshToken".to_owned(),
             }),
@@ -44,6 +46,7 @@ impl OAuth2 {
             renewal: Some(Renewal {
                 path: path.to_owned(),
                 client: Some(client_id.to_owned()),
+                request: "refresh_token".to_owned(),
                 access: "access_token".to_owned(),
                 refresh: "refresh_token".to_owned(),
             }),
@@ -65,6 +68,14 @@ impl OAuth2 {
     pub fn header(mut self, name: &str, scheme: &str) -> Self {
         name.clone_into(&mut self.header);
         scheme.clone_into(&mut self.scheme);
+        self
+    }
+
+    /// The name of the token in the request for another one, as `refresh` for `{"refresh": "…"}`.
+    pub fn request(mut self, refresh: &str) -> Self {
+        if let Some(renewal) = &mut self.renewal {
+            refresh.clone_into(&mut renewal.request);
+        }
         self
     }
 
@@ -96,10 +107,10 @@ impl OAuth2 {
         let request = match &renewal.client {
             Some(client_id) => request.form([
                 ("grant_type", "refresh_token"),
-                ("refresh_token", refresh),
+                (&renewal.request, refresh),
                 ("client_id", client_id),
             ]),
-            None => request.json(&serde_json::json!({ "refreshToken": refresh }))?,
+            None => request.json(&json!({ (&renewal.request): refresh }))?,
         };
         let (access, next) = (renewal.access.clone(), renewal.refresh.clone());
         let found = request.read(move |answer: Json| (at(&answer, &access), at(&answer, &next)));
@@ -124,8 +135,6 @@ fn at(json: &Json, path: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
-
     use super::*;
 
     #[test]

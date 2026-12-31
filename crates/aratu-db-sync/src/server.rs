@@ -18,6 +18,8 @@ use crate::session::{Order, Report, Source};
 use crate::when::{Triggers, When};
 use crate::{SyncError, give_up, queue, setup};
 
+const TIMEOUT: Duration = Duration::from_secs(30);
+
 /// A table, and what it is on the server.
 pub struct SyncedTable {
     pub plan: TablePlan,
@@ -30,6 +32,7 @@ pub struct SyncedTable {
 pub struct Server {
     address: String,
     headers: Vec<(String, String)>,
+    timeout: Duration,
     oauth: Option<OAuth2>,
     tables: Vec<SyncedTable>,
     when: When,
@@ -59,6 +62,7 @@ impl Server {
         Self {
             address: address.to_owned(),
             headers: Vec::new(),
+            timeout: TIMEOUT,
             oauth: None,
             tables: Vec::new(),
             when: When::default(),
@@ -67,6 +71,10 @@ impl Server {
 
     pub fn add_header(&mut self, name: &str, value: &str) {
         self.headers.push((name.to_owned(), value.to_owned()));
+    }
+
+    pub fn set_timeout(&mut self, longest: Duration) {
+        self.timeout = longest;
     }
 
     pub fn set_credentials(&mut self, oauth: OAuth2) {
@@ -93,7 +101,7 @@ impl Server {
         phone: String,
     ) -> (Syncing, Preparation) {
         let account = self.oauth.map(|oauth| Account::new(name, &file, oauth));
-        let client = Client::new(self.address, self.headers, account);
+        let client = Client::new(self.address, self.headers, self.timeout, account);
         let mut tables = self.tables;
         put_parents_first(&mut tables);
         let (mut plans, mut sources) = (Vec::new(), Vec::new());

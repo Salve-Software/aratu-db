@@ -15,7 +15,6 @@ use serde::de::DeserializeOwned;
 use crate::SyncError;
 use crate::account::{Account, Token};
 
-const TIMEOUT: Duration = Duration::from_secs(30);
 const PAUSES: [Duration; 2] = [Duration::from_secs(1), Duration::from_secs(4)];
 const LONGEST_PAUSE: Duration = Duration::from_secs(20);
 const UNAUTHORIZED: u16 = 401;
@@ -28,6 +27,7 @@ pub struct Client(Rc<Connection>);
 struct Connection {
     address: String,
     headers: Vec<(String, String)>,
+    timeout: Duration,
     account: Option<Account>,
     millis_ahead: Cell<i64>,
 }
@@ -44,11 +44,13 @@ impl Client {
     pub(crate) fn new(
         address: String,
         headers: Vec<(String, String)>,
+        timeout: Duration,
         account: Option<Account>,
     ) -> Self {
         Self(Rc::new(Connection {
             address: address.trim_end_matches('/').to_owned(),
             headers,
+            timeout,
             account,
             millis_ahead: Cell::new(0),
         }))
@@ -79,7 +81,7 @@ impl Client {
     fn call(&self, method: Method, path: &str) -> Call {
         let slash = if path.starts_with('/') { "" } else { "/" };
         let address = format!("{}{slash}{path}", self.0.address);
-        let mut request = Request::new(method, address).timeout(TIMEOUT);
+        let mut request = Request::new(method, address).timeout(self.0.timeout);
         request.headers.extend(self.0.headers.iter().cloned());
         Call {
             client: self.clone(),

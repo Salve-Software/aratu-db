@@ -80,11 +80,32 @@ impl TablesRead {
     }
 }
 
+#[derive(Clone, Default)]
+pub(crate) struct Changed {
+    pub(crate) tables: BTreeSet<String>,
+    pub(crate) untold: BTreeSet<String>,
+}
+
+impl Changed {
+    fn note(&mut self, table: &str, is_told: bool) {
+        if is_told && !self.untold.is_empty() {
+            self.untold.remove(table);
+        }
+        if !self.tables.contains(table) {
+            self.tables.insert(table.to_owned());
+            if !is_told {
+                self.untold.insert(table.to_owned());
+            }
+        }
+    }
+}
+
 pub(crate) struct Store {
     connection: Connection,
     preparing: Arc<Mutex<Tables>>,
     statements: HashMap<String, Rc<Known>, FixedState>,
-    changed: BTreeSet<String>,
+    changed: Changed,
+    untold: Option<&'static str>,
     noted: Option<TablesRead>,
     needed: Needed,
     replaced: Replaced,
@@ -134,7 +155,8 @@ impl Store {
             connection,
             preparing,
             statements: HashMap::default(),
-            changed: BTreeSet::new(),
+            changed: Changed::default(),
+            untold: None,
             noted: None,
             needed: Needed::default(),
             replaced: Replaced::default(),
@@ -145,7 +167,7 @@ impl Store {
         self.without_foreign_keys(|store| {
             if migrations::run(&mut store.connection, migrations)? {
                 store.statements.clear();
-                store.changed.insert(SCHEMA_TABLE.to_owned());
+                store.changed.note(SCHEMA_TABLE, true);
             }
             Ok(())
         })
@@ -240,9 +262,8 @@ impl Store {
 
     fn note_changed(&mut self, tables: &BTreeSet<String>) {
         for table in tables {
-            if !self.changed.contains(table) {
-                self.changed.insert(table.clone());
-            }
+            self.changed
+                .note(table, self.untold != Some(table.as_str()));
         }
     }
 
@@ -303,6 +324,8 @@ impl Store {
             self.replaced.keep();
             Ok(result)
         });
+        self.untold = None;
+        self.needed.is_on_hold = false;
         if result.is_err() {
             self.needed.begin_again();
             self.replaced.undo();
@@ -314,7 +337,7 @@ impl Store {
         result
     }
 
-    pub(crate) fn take_changed(&mut self) -> BTreeSet<String> {
+    pub(crate) fn take_changed(&mut self) -> Changed {
         std::mem::take(&mut self.changed)
     }
 }
@@ -333,6 +356,18 @@ impl Transaction<'_> {
     pub fn before_first_write(&mut self, table: &str, statements: Vec<String>) {
         let needed = &mut self.0.needed.statements;
         needed.insert(table.to_owned(), statements);
+    }
+
+    /// Runs statements that write to a table without a word to `on_change`. Live queries follow them all the same.
+    pub fn without_telling<R>(
+        &mut self,
+        table: &'static str,
+        run: impl FnOnce(&mut Self) -> Result<R, Error>,
+    ) -> Result<R, Error> {
+        let before = self.0.untold.replace(table);
+        let result = run(self);
+        self.0.untold = before;
+        result
     }
 
     /// Runs statements whose writes do not count as the first of a table.

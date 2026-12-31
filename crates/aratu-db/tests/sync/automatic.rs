@@ -1,9 +1,9 @@
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use aratu::AppState;
-use aratu::net::{Error, Request, respond_with};
+use aratu::net::{Error, Method, Request, Response, respond_with};
+use aratu::{AppState, now, scope};
 use aratu_db::When;
 use aratu_db::prelude::*;
 use serde_json::json;
@@ -171,50 +171,106 @@ fn an_app_that_opens_fetches_each_table_once_however_many_screens_read_it() {
     assert_eq!(app.server.requests(), ["GET /projects", "GET /tasks"]);
 }
 
+type Tries = Rc<RefCell<Vec<Instant>>>;
+
+fn answer_and_note(answer: impl Fn() -> Result<Response, Error> + 'static) -> Tries {
+    let tries = Tries::default();
+    let noted = Rc::clone(&tries);
+    respond_with(move |_: &Request| {
+        noted.borrow_mut().push(now());
+        answer()
+    });
+    tries
+}
+
+// The clock of a test goes on while the computer is busy, so a pause may be longer than it should be, but not shorter.
+fn minutes_between(app: &mut App, tries: &Tries, count: usize) -> Vec<u64> {
+    for _ in 0..200 {
+        if tries.borrow().len() < count {
+            app.wait(30);
+        }
+    }
+    let pauses = tries.borrow();
+    let pauses = pauses.windows(2).map(|pair| (pair[1] - pair[0]).as_secs());
+    pauses.map(|pause| pause / 60).take(count - 1).collect()
+}
+
+fn are_at_least(pauses: &[u64], least: &[u64]) -> bool {
+    let mut both = pauses.iter().zip(least);
+    pauses.len() == least.len() && both.all(|(pause, least)| pause >= least)
+}
+
 #[test]
 fn what_the_server_refused_is_sent_again_by_itself_and_less_often_each_time() {
     let written = Some(Duration::from_secs(1));
     let mut app = app_with(When { written, ..NEVER });
-    (0..3).for_each(|_| app.server.refuse(400, "not now"));
+    let tries = answer_and_note(|| {
+        Ok(Response {
+            status: 400,
+            ..Response::default()
+        })
+    });
     let sessions = sessions_of(&app);
     app.insert(task("a"));
-    app.wait(5);
-    assert_eq!(count(&app), 1);
-    app.wait(50);
-    assert_eq!(count(&app), 0);
-    app.wait(10);
-    assert_eq!(count(&app), 1);
-    app.wait(200);
-    assert_eq!(count(&app), 0);
-    app.wait(60);
-    assert_eq!(count(&app), 1);
-    app.wait(17 * 60);
-    assert_eq!(app.server.rows("/tasks").len(), 1);
+    let pauses = minutes_between(&mut app, &tries, 4);
+    assert!(are_at_least(&pauses, &[1, 4, 16]), "{pauses:?} minutes");
     assert!(sessions.get() < 10, "{} sessions", sessions.get());
+    let server = app.server.clone();
+    respond_with(move |request: &Request| Ok(server.answer_to(request)));
+    app.run(async |db| db.retry_refused().await)
+        .expect("a session");
+    assert_eq!(app.server.rows("/tasks").len(), 1);
 }
 
 #[test]
 fn a_server_that_is_down_is_tried_less_and_less_often() {
     let written = Some(Duration::from_secs(1));
     let mut app = app_with(When { written, ..NEVER });
-    let (server, requests) = (app.server.clone(), Rc::new(Cell::new(0)));
-    let tried = Rc::clone(&requests);
-    respond_with(move |_: &Request| {
-        tried.set(tried.get() + 1);
-        Err(Error::Unreachable)
-    });
+    let tries = answer_and_note(|| Err(Error::Unreachable));
     app.insert(task("a"));
-    app.wait(30);
-    assert_eq!(requests.replace(0), 3);
-    app.wait(60);
-    assert_eq!(requests.replace(0), 3);
-    app.wait(60);
-    assert_eq!(requests.replace(0), 0);
-    app.wait(70);
-    assert_eq!(requests.replace(0), 3);
+    let pauses = minutes_between(&mut app, &tries, 12);
+    let least = [0, 0, 1, 0, 0, 2, 0, 0, 4, 0, 0];
+    assert!(are_at_least(&pauses, &least), "{pauses:?} minutes");
+    let server = app.server.clone();
     respond_with(move |request: &Request| Ok(server.answer_to(request)));
-    app.wait(300);
+    app.wait(65 * 60);
     assert_eq!(app.server.rows("/tasks").len(), 1);
+}
+
+#[test]
+fn what_a_session_notes_in_the_queue_is_not_taken_for_a_write_of_the_app() {
+    let mut app = app_with(NEVER);
+    app.insert(task("a"));
+    respond_with(|_: &Request| Err(Error::Unreachable));
+    let (db, told) = (app.db(), Rc::new(RefCell::new(Vec::new())));
+    let noted = Rc::clone(&told);
+    let (_listening, ()) = scope(move || {
+        db.on_change(move |tables| noted.borrow_mut().extend(tables.to_vec()));
+    });
+    for _ in 0..4 {
+        app.sync().expect_err("no server");
+    }
+    assert!(told.borrow().is_empty(), "{told:?}");
+}
+
+#[test]
+fn what_is_written_while_rows_are_fetched_is_sent_soon() {
+    let written = Some(Duration::from_secs(1));
+    let mut app = app_with(When { written, ..NEVER });
+    respond_with(|_: &Request| Err(Error::Unreachable));
+    app.insert(task("a"));
+    app.wait(10);
+    let (server, db) = (app.server.clone(), app.db());
+    let is_first = Cell::new(true);
+    respond_with(move |request: &Request| {
+        if request.method == Method::Get && is_first.replace(false) {
+            drop(db.insert(task("b")));
+        }
+        Ok(server.answer_to(request))
+    });
+    app.sync().expect("a session");
+    app.wait(10);
+    assert_eq!(app.server.rows("/tasks").len(), 2);
 }
 
 #[test]
