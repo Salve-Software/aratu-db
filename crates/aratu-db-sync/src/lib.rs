@@ -26,6 +26,7 @@ mod session;
 mod setup;
 mod state;
 mod table;
+mod test_server;
 mod together;
 mod when;
 
@@ -43,6 +44,7 @@ pub use rule::{Rule, Side};
 pub use server::{Preparation, Server, SyncedTable, Syncing};
 pub use session::Report;
 pub use setup::BEFORE;
+pub use test_server::TestServer;
 pub use when::When;
 
 fn quote(text: &str) -> String {
