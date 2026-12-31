@@ -1,4 +1,4 @@
-"""A link that leads nowhere is found, and one that leads somewhere is not."""
+"""What is wrong in the documentation is found, and what is right is not."""
 
 import pathlib
 import tempfile
@@ -25,6 +25,18 @@ class CheckDocs(unittest.TestCase):
 
     def test_a_link_to_another_site_is_left_alone(self):
         self.assertIsNone(check_docs.problem_of(self.page, "https://www.sqlite.org/wal.html#nothing"))
+
+    def test_code_of_an_example_may_leave_lines_out(self):
+        code = "fn add() {\n    begin();\n    write();\n    end();\n}\n"
+        self.assertTrue(check_docs.is_in(code, "    begin();\n    write();\n"))
+        self.assertTrue(check_docs.is_in(code, "fn add() {\n    // …\n    end();\n}\n"))
+        self.assertFalse(check_docs.is_in(code, "fn add() {\n    end();\n"))
+        self.assertFalse(check_docs.is_in(code, "    end();\n    // …\n    begin();\n"))
+        self.assertFalse(check_docs.is_in(code, "begin();\n"))
+
+    def test_code_that_no_example_has_is_found(self):
+        self.page.write_text("# A page\n\n```rust\nadd();\n```\n\n```rust\nremove();\n```\n\n```sh\nls\n```\n")
+        self.assertEqual(list(check_docs.invented_code(self.page, ["start();\n", "add();\nend();\n"])), [7])
 
 
 if __name__ == "__main__":

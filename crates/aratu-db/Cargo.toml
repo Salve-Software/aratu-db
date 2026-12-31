@@ -1,6 +1,6 @@
 [package]
 name = "aratu-db"
-description = "Typed SQLite tables, live queries and transactions for apps made with Aratu."
+description = "Typed SQLite tables, live queries and a sync with a server, for apps made with Aratu."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

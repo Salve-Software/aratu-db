@@ -1,0 +1,35 @@
+[package]
+name = "size-app"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata.aratu]
+name = "Size"
+identifier = "dev.aratu.db.size"
+languages = ["en"]
+
+[package.metadata.aratu.android]
+permissions = ["android.permission.INTERNET"]
+
+[features]
+default = []
+database = ["dep:aratu-db"]
+sync = ["database", "aratu-db/sync"]
+background = ["sync", "aratu-db/background"]
+studio = ["database", "aratu-db/studio"]
+
+[dependencies]
+aratu = { git = "https://github.com/Salve-Software/aratu", tag = "v0.2.0" }
+aratu-db = { path = "../../crates/aratu-db", optional = true }
+serde = { version = "1", features = ["derive"] }
+
+# What `aratu new` writes for a release.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# It is not part of the workspace, as only `scripts/size.py` builds it.
+[workspace]

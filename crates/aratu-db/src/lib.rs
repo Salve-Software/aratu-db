@@ -1,4 +1,7 @@
-//! Typed SQLite tables and live queries for apps made with Aratu.
+//! Typed SQLite tables, live queries and a sync with a server, for apps made with Aratu.
+//!
+//! `Db::open` opens the tables of an app. With the feature `sync` there is also `Db::open_synced`, with `background` it syncs while
+//! the app is closed, and with `studio` a browser shows the tables while the app is developed. All three are off at first.
 
 #![forbid(unsafe_code)]
 

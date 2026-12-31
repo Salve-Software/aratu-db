@@ -189,6 +189,7 @@ fn live_with_keeps_the_rows_if_a_statement_fails() {
 fn a_live_query_recovers_once_its_table_exists() {
     let (mut app, database) = app_with_notes(&[]);
     let prices: Live<i64> = database.live("SELECT cents FROM prices", ());
+    app.settle();
     let error = prices.error();
     assert!(matches!(error, Some(Error::Sql(_))), "{error:?}");
     assert!(!prices.is_loading() && !prices.is_empty());
