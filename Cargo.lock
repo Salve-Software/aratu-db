@@ -120,7 +120,7 @@ dependencies = [
 
 [[package]]
 name = "aratu-db"
-version = "0.0.0-dev"
+version = "0.1.2"
 dependencies = [
  "aratu",
  "aratu-db-core",
@@ -134,7 +134,7 @@ dependencies = [
 
 [[package]]
 name = "aratu-db-bench"
-version = "0.0.0-dev"
+version = "0.1.2"
 dependencies = [
  "aratu",
  "aratu-db",
@@ -144,14 +144,14 @@ dependencies = [
 
 [[package]]
 name = "aratu-db-core"
-version = "0.0.0-dev"
+version = "0.1.2"
 dependencies = [
  "rusqlite",
 ]
 
 [[package]]
 name = "aratu-db-engine"
-version = "0.0.0-dev"
+version = "0.1.2"
 dependencies = [
  "aratu",
  "foldhash",
@@ -164,7 +164,7 @@ dependencies = [
 
 [[package]]
 name = "aratu-db-macros"
-version = "0.0.0-dev"
+version = "0.1.2"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -173,7 +173,7 @@ dependencies = [
 
 [[package]]
 name = "aratu-db-studio"
-version = "0.0.0-dev"
+version = "0.1.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -182,7 +182,7 @@ dependencies = [
 
 [[package]]
 name = "aratu-db-studio-client"
-version = "0.0.0-dev"
+version = "0.1.2"
 dependencies = [
  "aratu",
  "aratu-db-core",
@@ -193,7 +193,7 @@ dependencies = [
 
 [[package]]
 name = "aratu-db-sync"
-version = "0.0.0-dev"
+version = "0.1.2"
 dependencies = [
  "aratu",
  "aratu-db-core",
@@ -1975,7 +1975,7 @@ checksum = "e8cf8e6a8aa66ce33f63993ffc4ea4271eb5b0530a9002db8455ea6050c77bfa"
 
 [[package]]
 name = "prices"
-version = "0.0.0-dev"
+version = "0.1.2"
 dependencies = [
  "aratu",
  "aratu-db",
@@ -2434,7 +2434,7 @@ dependencies = [
 
 [[package]]
 name = "tasks"
-version = "0.0.0-dev"
+version = "0.1.2"
 dependencies = [
  "aratu",
  "aratu-db",
