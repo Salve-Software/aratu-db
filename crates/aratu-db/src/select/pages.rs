@@ -33,12 +33,37 @@ impl<T: Table, R: DeserializeOwned + Send + 'static, Extent: 'static> Select<T, 
     where
         Extent: WithoutLimit,
     {
-        let db = self.executor;
+        self.advise_on_pages();
+        let database = self.executor.database();
+        let query = move || PagedSelect::with_current_values(&self);
+        database.pages(page.max(1) as usize, query)
+    }
+
+    fn advise_on_pages(&self) {
         let mut query = self.query.clone();
         query.end_order_with(T::KEY.name);
-        advise::<T>(db, &query, &self.columns);
-        let query = move || PagedSelect::with_current_values(&self);
-        db.database().pages(page.max(1) as usize, query)
+        advise::<T>(self.executor, &query, &self.columns);
+    }
+}
+
+impl Db {
+    /// Returns pages like `Select::pages`, for a query that itself changes, such as its filter or its order. Another query
+    /// begins again with its first page.
+    pub fn pages_with<T, R, Extent>(
+        self,
+        page: u32,
+        query: impl Fn() -> Select<T, R, Self, Extent> + 'static,
+    ) -> Pages<R>
+    where
+        T: Table,
+        R: DeserializeOwned + Send + 'static,
+        Extent: WithoutLimit + 'static,
+    {
+        self.database().pages(page.max(1) as usize, move || {
+            let select = query();
+            select.advise_on_pages();
+            PagedSelect::with_current_values(&select)
+        })
     }
 }
 

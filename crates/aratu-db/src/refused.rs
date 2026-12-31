@@ -9,6 +9,7 @@
 //! db.select::<Task>().filter(Task::size.gt(3)).live();
 //! db.select::<Task>().filter(Task::notes.is_null()).live();
 //! db.select::<Task>().order_by(Task::title.asc()).pages(30);
+//! db.pages_with(30, move || db.select::<Task>());
 //! db.update::<Task>().set(Task::notes, "a").filter(Task::id.eq("a")).run();
 //! db.delete::<Task>().filter(Task::id.eq("a")).run();
 //! # }
@@ -29,6 +30,14 @@
 //! # #[derive(Clone, PartialEq, Deserialize, Table)] #[table(name = "tasks")] struct Task { #[column(primary_key)] id: String, title: String }
 //! # fn queries(db: Db) {
 //! db.select::<Task>().limit(100).pages(30);
+//! # }
+//! ```
+//!
+//! ```compile_fail,E0277
+//! # use aratu_db::{Moment, prelude::*}; use serde::{Deserialize, Serialize};
+//! # #[derive(Clone, PartialEq, Deserialize, Table)] #[table(name = "tasks")] struct Task { #[column(primary_key)] id: String, title: String }
+//! # fn queries(db: Db) {
+//! db.pages_with(30, move || db.select::<Task>().limit(100));
 //! # }
 //! ```
 //!

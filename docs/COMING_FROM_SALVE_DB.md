@@ -57,12 +57,12 @@ including its open pull requests #147 and #68. Features marked **planned** do no
 | `deps`, and variables in `where`             | a signal, a memo or a closure as the value                                |
 | no render when the rows did not change (#147) | the same                                                                 |
 | an unchanged row keeps its identity (#147)   | the key of the row in `list_of`                                           |
-| another order or filter in the same list     | **planned**                                                               |
+| another order or filter in the same list     | `db.live_with(\|\| …)` and `db.pages_with(30, \|\| …)`, whose closure reads signals |
 | `useInfiniteQuery`, by keyset (#147)         | `.pages(30)`, and `infinite_list` to show them ([ADR-0006](adrs/adr-0006-a-list-without-an-end.md)) |
 | `fetchNextPage`, `hasNextPage`               | `fetch_next_page()`, `has_next_page()`, `is_fetching_next_page()`         |
 | one page, read once                          | `.limit(30).after(last_row).all()`                                        |
 | `liveQueryThrottleMs` (#147)                 | writes of up to 8 ms are joined; choosing the interval is **planned**     |
-| `subscribeToChanges`                         | `db.on_change(\|tables\| …)`                                              |
+| `subscribeToChanges`                         | `db.on_change(\|tables\| …)`, or `db.on_change_of::<Task>(\|\| …)`          |
 
 ## Sync, account and Studio
 

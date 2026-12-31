@@ -8,6 +8,7 @@ mod infinite_list;
 mod inserts;
 mod live;
 mod live_pages;
+mod on_change;
 mod opening;
 mod pages;
 mod reads;

@@ -30,6 +30,10 @@ second condition, and no other statement has to ask whether there is a next page
 **`infinite_list` asks for the next page 800 points before the end.** It asks once the list has placed its rows: `near_end` is
 also told with the old ones, and each page would bring one more that nobody needs.
 
+**Another query shows its first rows.** Who has scrolled and then searches for a word would look at the middle of what was
+found. `infinite_list` goes to its start once the first page of another query is there. For this it binds the position of the
+list, so an app that binds one of its own does it by itself.
+
 **A query with a `limit` has no pages.** It has another type, and the compiler says so.
 
 ## Alternatives Considered
