@@ -220,6 +220,8 @@ fn the_page_is_sent_with_its_files() {
     let page = fetch("localhost", port, "/");
     assert!(page.starts_with("HTTP/1.1 200 OK\r\nContent-Type: text/html"));
     assert!(page.contains("<title>Aratu DB Studio</title>"));
+    let script = fetch("localhost", port, "/main.js?again");
+    assert!(script.starts_with("HTTP/1.1 200 OK\r\nContent-Type: text/javascript"));
     for path in ["/missing.js", "/../Cargo.toml", "//etc/passwd"] {
         let answer = fetch("localhost", port, path);
         assert!(answer.starts_with("HTTP/1.1 404 Not Found"), "{path}");

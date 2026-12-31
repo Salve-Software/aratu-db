@@ -24,6 +24,7 @@ const FILES: &[(&str, &[u8])] = files![
     "device.js",
     "edits.js",
     "grid.js",
+    "header.js",
     "icon.js",
     "icon.png",
     "index.html",
@@ -36,6 +37,7 @@ const FILES: &[(&str, &[u8])] = files![
     "look/grid.css",
     "look/page.css",
     "look/parts.css",
+    "main.js",
     "menu.js",
     "row-panel.js",
     "row.js",
@@ -43,10 +45,12 @@ const FILES: &[(&str, &[u8])] = files![
     "shell.js",
     "sql-view.js",
     "statements.js",
+    "studio.js",
     "table-list.js",
     "table-view.js",
     "tables.js",
     "toolbar.js",
+    "welcome.js",
 ];
 const HEADERS: &str = "Cache-Control: no-store\r\n\
     Connection: close\r\n\
