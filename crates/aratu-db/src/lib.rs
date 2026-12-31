@@ -24,6 +24,9 @@ mod transaction;
 mod update;
 
 #[cfg(doctest)]
+#[doc = include_str!("../../../README.md")]
+mod readme {}
+#[cfg(doctest)]
 mod refused;
 
 pub use aratu::Moment;
