@@ -9,7 +9,17 @@ macro_rules! files {
     };
 }
 
-const FILES: &[(&str, &[u8])] = files!["index.html",];
+const FILES: &[(&str, &[u8])] = files![
+    "claw/blade.svg",
+    "claw/blade_dark.svg",
+    "claw/finger.svg",
+    "claw/finger_dark.svg",
+    "claw/palm.svg",
+    "claw/palm_dark.svg",
+    "icon.png",
+    "index.html",
+    "look/gabarito.woff2",
+];
 const HEADERS: &str = "Cache-Control: no-store\r\n\
     Connection: close\r\n\
     Content-Security-Policy: default-src 'self'; connect-src 'self' ws:; frame-ancestors 'none'\r\n\
