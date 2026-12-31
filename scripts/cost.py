@@ -29,9 +29,10 @@ TREE = PLACE / "tree"
 PROGRAM = "aratu-db-bench"
 LIMIT_OF_A_CASE = 3.0
 LIMIT_OF_ALL = 1.0
-# What the system does for a file differs from one run to the next. A case that seems dearer than this is counted again.
+# Some runs of the same program do a little more, once. So a case that seems to have changed by more than this is counted again.
 DOUBTFUL = 1.0
 TIMES_TO_DOUBT = 3
+RUNS_TO_PREPARE = 5
 IS_MAC = sys.platform == "darwin"
 # A Mac also counts what the system does for the program, which differs each time. Valgrind counts the program alone.
 RUNS = 3 if IS_MAC else 1
@@ -124,18 +125,18 @@ def counted(program, cases):
     """The instructions of one round of each case, without those that prepare it."""
     if not cases:
         return {}
-    least = lambda case, rounds: min(instructions(program, case, rounds) for _ in range(RUNS))
-    prepare = least(next(iter(cases)), 0)
-    return {case: (least(case, rounds) - prepare) / rounds for case, rounds in cases.items()}
+    least = lambda case, rounds, runs: min(instructions(program, case, rounds) for _ in range(runs))
+    prepare = least(next(iter(cases)), 0, RUNS_TO_PREPARE)
+    return {case: (least(case, rounds, RUNS) - prepare) / rounds for case, rounds in cases.items()}
 
 
 def compared(before, now, word):
-    """The rows of the table. What seems dearer is counted again, and the least of all times is what it takes."""
+    """The rows of the table. What seems to have changed is counted again, and the least of all times is what it takes."""
     known = cases_of(before, word) if before else {}
     cases = cases_of(now, word)
     was, found = counted(before, known), counted(now, cases)
-    for _ in range(TIMES_TO_DOUBT if IS_MAC else 0):
-        doubtful = {name: cases[name] for name in found if name in was and found[name] > was[name] * (1 + DOUBTFUL / 100)}
+    for _ in range(TIMES_TO_DOUBT):
+        doubtful = {name: cases[name] for name in found if name in was and abs(found[name] / was[name] - 1) > DOUBTFUL / 100}
         for counts, program in ((was, before), (found, now)):
             counts |= {name: min(counts[name], count) for name, count in counted(program, doubtful).items()}
     return [Row(name, was.get(name), count) for name, count in found.items()]
