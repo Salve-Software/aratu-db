@@ -16,9 +16,7 @@ DECLARES = re.compile(
 )
 TYPE = re.compile(r"\s*(pub(\([^)]*\))? )?(struct|enum|union|trait) (\w+)")
 IMPL = re.compile(r"(unsafe )?impl(<.*?>)? (.* for )?&?(\w+::)*(?P<type>\w+)")
-# Aratu can change these in any version. One file has all of them, for them to be replaced at once.
-HIDDEN = re.compile(r"\baratu::(is_taped|is_played|fact_of_now|is_opening|has_slow_disk|set_slow_disk|code_version)\b")
-PLACE_OF_HIDDEN = "crates/aratu-db-engine/src/runtime.rs"
+# Aratu can change these crates in any version.
 INNER_CRATE = re.compile(r"\baratu_(ui|system|reactive|scene|shell|render)\b")
 
 
@@ -119,8 +117,6 @@ def check_lines(path, lines):
             yield where, "export inside a crate", line.strip()
         if INNER_CRATE.search(line):
             yield where, "use the crate `aratu`", line.strip()
-        if HIDDEN.search(line) and str(path) != PLACE_OF_HIDDEN and "/tests/" not in str(path):
-            yield where, f"a hidden function belongs in {PLACE_OF_HIDDEN}", line.strip()
 
 
 def problems():

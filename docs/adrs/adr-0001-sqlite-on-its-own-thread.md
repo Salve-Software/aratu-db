@@ -57,7 +57,7 @@ the SQLite of the system.
 - **`DELETE` without taking turns.** It is enough if one version writes after the other. On an emulator with Android 17, five
   reloads of an app that never stops writing damaged its file. With both measures no confirmed write was lost.
 - **WAL, taking turns, and never closing the old connection.** No write was lost either. Each reload left a connection open, and
-  the engine needed one more hidden function of Aratu.
+  the engine needed a function that Aratu hides from its documentation.
 
 ## Consequences
 
@@ -67,8 +67,8 @@ the SQLite of the system.
 - A live query runs as a whole after every write to its tables. Long lists need pages.
 - A slow statement delays those after it.
 - During development on Android, a write waits for the disk and there is one more file beside each database.
-- The engine calls six functions that Aratu hides from its documentation. They are all in `runtime.rs`, and the version of
-  Aratu is fixed because of them.
+- The engine only calls what Aratu promises to keep. The wait for the first rows is its `FirstAnswer`, and `is_taped` tells
+  that a session is recorded, for which each job runs alone.
 
 ## Prior Art
 

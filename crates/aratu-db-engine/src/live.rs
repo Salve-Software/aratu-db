@@ -8,21 +8,15 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use aratu::{
-    Fixed, FromSignal, IntoItems, Items, Reactive, Signal, batch, effect, listen, on_cleanup,
-    signal,
+    FirstAnswer, Fixed, FromSignal, IntoItems, Items, Reactive, Signal, batch, effect, listen,
+    on_cleanup, signal,
 };
 use serde::de::DeserializeOwned;
 
-use crate::first_answer::FirstAnswer;
 use crate::row::Columns;
 use crate::store::{RowsHasher, Store};
 use crate::worker::{HashOfRowsSent, LiveQuery};
-use crate::{Database, Error, Params, runtime};
-
-/// Lets every live query of a test start without rows and get them a moment later, as on a phone with a slow disk.
-pub fn delay_first_rows() {
-    runtime::set_slow_disk(true);
-}
+use crate::{Database, Error, Params};
 
 /// Fixed parameters, or a closure that reads signals.
 pub trait LiveParams<Kind> {

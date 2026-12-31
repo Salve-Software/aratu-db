@@ -80,8 +80,8 @@ dependencies = [
 
 [[package]]
 name = "aratu"
-version = "0.1.2"
-source = "git+https://github.com/Salve-Software/aratu?tag=v0.1.2#df166583a5ac8968c9ebe6684e30dfc19e02960f"
+version = "0.0.0-dev"
+source = "git+https://github.com/Salve-Software/aratu?rev=4a38121ca0989d393c5187e1fae9366d6777ff7d#4a38121ca0989d393c5187e1fae9366d6777ff7d"
 dependencies = [
  "aratu-android",
  "aratu-dylib",
@@ -91,8 +91,8 @@ dependencies = [
 
 [[package]]
 name = "aratu-android"
-version = "0.1.2"
-source = "git+https://github.com/Salve-Software/aratu?tag=v0.1.2#df166583a5ac8968c9ebe6684e30dfc19e02960f"
+version = "0.0.0-dev"
+source = "git+https://github.com/Salve-Software/aratu?rev=4a38121ca0989d393c5187e1fae9366d6777ff7d#4a38121ca0989d393c5187e1fae9366d6777ff7d"
 dependencies = [
  "aratu-fonts",
  "aratu-net",
@@ -158,13 +158,13 @@ dependencies = [
 
 [[package]]
 name = "aratu-dev"
-version = "0.1.2"
-source = "git+https://github.com/Salve-Software/aratu?tag=v0.1.2#df166583a5ac8968c9ebe6684e30dfc19e02960f"
+version = "0.0.0-dev"
+source = "git+https://github.com/Salve-Software/aratu?rev=4a38121ca0989d393c5187e1fae9366d6777ff7d#4a38121ca0989d393c5187e1fae9366d6777ff7d"
 
 [[package]]
 name = "aratu-dylib"
-version = "0.1.2"
-source = "git+https://github.com/Salve-Software/aratu?tag=v0.1.2#df166583a5ac8968c9ebe6684e30dfc19e02960f"
+version = "0.0.0-dev"
+source = "git+https://github.com/Salve-Software/aratu?rev=4a38121ca0989d393c5187e1fae9366d6777ff7d#4a38121ca0989d393c5187e1fae9366d6777ff7d"
 dependencies = [
  "aratu-dev",
  "aratu-system",
@@ -174,8 +174,8 @@ dependencies = [
 
 [[package]]
 name = "aratu-fonts"
-version = "0.1.2"
-source = "git+https://github.com/Salve-Software/aratu?tag=v0.1.2#df166583a5ac8968c9ebe6684e30dfc19e02960f"
+version = "0.0.0-dev"
+source = "git+https://github.com/Salve-Software/aratu?rev=4a38121ca0989d393c5187e1fae9366d6777ff7d#4a38121ca0989d393c5187e1fae9366d6777ff7d"
 dependencies = [
  "aratu-scene",
  "aratu-vector",
@@ -184,8 +184,8 @@ dependencies = [
 
 [[package]]
 name = "aratu-image"
-version = "0.1.2"
-source = "git+https://github.com/Salve-Software/aratu?tag=v0.1.2#df166583a5ac8968c9ebe6684e30dfc19e02960f"
+version = "0.0.0-dev"
+source = "git+https://github.com/Salve-Software/aratu?rev=4a38121ca0989d393c5187e1fae9366d6777ff7d#4a38121ca0989d393c5187e1fae9366d6777ff7d"
 dependencies = [
  "aratu-scene",
  "aratu-svg",
@@ -198,13 +198,13 @@ dependencies = [
 
 [[package]]
 name = "aratu-layout"
-version = "0.1.2"
-source = "git+https://github.com/Salve-Software/aratu?tag=v0.1.2#df166583a5ac8968c9ebe6684e30dfc19e02960f"
+version = "0.0.0-dev"
+source = "git+https://github.com/Salve-Software/aratu?rev=4a38121ca0989d393c5187e1fae9366d6777ff7d#4a38121ca0989d393c5187e1fae9366d6777ff7d"
 
 [[package]]
 name = "aratu-macros"
-version = "0.1.2"
-source = "git+https://github.com/Salve-Software/aratu?tag=v0.1.2#df166583a5ac8968c9ebe6684e30dfc19e02960f"
+version = "0.0.0-dev"
+source = "git+https://github.com/Salve-Software/aratu?rev=4a38121ca0989d393c5187e1fae9366d6777ff7d#4a38121ca0989d393c5187e1fae9366d6777ff7d"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -213,8 +213,8 @@ dependencies = [
 
 [[package]]
 name = "aratu-metal"
-version = "0.1.2"
-source = "git+https://github.com/Salve-Software/aratu?tag=v0.1.2#df166583a5ac8968c9ebe6684e30dfc19e02960f"
+version = "0.0.0-dev"
+source = "git+https://github.com/Salve-Software/aratu?rev=4a38121ca0989d393c5187e1fae9366d6777ff7d#4a38121ca0989d393c5187e1fae9366d6777ff7d"
 dependencies = [
  "aratu-fonts",
  "aratu-net",
@@ -239,8 +239,8 @@ dependencies = [
 
 [[package]]
 name = "aratu-net"
-version = "0.1.2"
-source = "git+https://github.com/Salve-Software/aratu?tag=v0.1.2#df166583a5ac8968c9ebe6684e30dfc19e02960f"
+version = "0.0.0-dev"
+source = "git+https://github.com/Salve-Software/aratu?rev=4a38121ca0989d393c5187e1fae9366d6777ff7d#4a38121ca0989d393c5187e1fae9366d6777ff7d"
 dependencies = [
  "serde",
  "serde_json",
@@ -249,8 +249,8 @@ dependencies = [
 
 [[package]]
 name = "aratu-raster"
-version = "0.1.2"
-source = "git+https://github.com/Salve-Software/aratu?tag=v0.1.2#df166583a5ac8968c9ebe6684e30dfc19e02960f"
+version = "0.0.0-dev"
+source = "git+https://github.com/Salve-Software/aratu?rev=4a38121ca0989d393c5187e1fae9366d6777ff7d#4a38121ca0989d393c5187e1fae9366d6777ff7d"
 dependencies = [
  "aratu-render",
  "aratu-scene",
@@ -259,13 +259,13 @@ dependencies = [
 
 [[package]]
 name = "aratu-reactive"
-version = "0.1.2"
-source = "git+https://github.com/Salve-Software/aratu?tag=v0.1.2#df166583a5ac8968c9ebe6684e30dfc19e02960f"
+version = "0.0.0-dev"
+source = "git+https://github.com/Salve-Software/aratu?rev=4a38121ca0989d393c5187e1fae9366d6777ff7d#4a38121ca0989d393c5187e1fae9366d6777ff7d"
 
 [[package]]
 name = "aratu-render"
-version = "0.1.2"
-source = "git+https://github.com/Salve-Software/aratu?tag=v0.1.2#df166583a5ac8968c9ebe6684e30dfc19e02960f"
+version = "0.0.0-dev"
+source = "git+https://github.com/Salve-Software/aratu?rev=4a38121ca0989d393c5187e1fae9366d6777ff7d#4a38121ca0989d393c5187e1fae9366d6777ff7d"
 dependencies = [
  "aratu-scene",
  "bytemuck",
@@ -273,16 +273,16 @@ dependencies = [
 
 [[package]]
 name = "aratu-scene"
-version = "0.1.2"
-source = "git+https://github.com/Salve-Software/aratu?tag=v0.1.2#df166583a5ac8968c9ebe6684e30dfc19e02960f"
+version = "0.0.0-dev"
+source = "git+https://github.com/Salve-Software/aratu?rev=4a38121ca0989d393c5187e1fae9366d6777ff7d#4a38121ca0989d393c5187e1fae9366d6777ff7d"
 dependencies = [
  "bytemuck",
 ]
 
 [[package]]
 name = "aratu-shell"
-version = "0.1.2"
-source = "git+https://github.com/Salve-Software/aratu?tag=v0.1.2#df166583a5ac8968c9ebe6684e30dfc19e02960f"
+version = "0.0.0-dev"
+source = "git+https://github.com/Salve-Software/aratu?rev=4a38121ca0989d393c5187e1fae9366d6777ff7d#4a38121ca0989d393c5187e1fae9366d6777ff7d"
 dependencies = [
  "aratu-android",
  "aratu-fonts",
@@ -302,8 +302,8 @@ dependencies = [
 
 [[package]]
 name = "aratu-surfaces"
-version = "0.1.2"
-source = "git+https://github.com/Salve-Software/aratu?tag=v0.1.2#df166583a5ac8968c9ebe6684e30dfc19e02960f"
+version = "0.0.0-dev"
+source = "git+https://github.com/Salve-Software/aratu?rev=4a38121ca0989d393c5187e1fae9366d6777ff7d#4a38121ca0989d393c5187e1fae9366d6777ff7d"
 dependencies = [
  "aratu-raster",
  "aratu-render",
@@ -312,16 +312,16 @@ dependencies = [
 
 [[package]]
 name = "aratu-svg"
-version = "0.1.2"
-source = "git+https://github.com/Salve-Software/aratu?tag=v0.1.2#df166583a5ac8968c9ebe6684e30dfc19e02960f"
+version = "0.0.0-dev"
+source = "git+https://github.com/Salve-Software/aratu?rev=4a38121ca0989d393c5187e1fae9366d6777ff7d#4a38121ca0989d393c5187e1fae9366d6777ff7d"
 dependencies = [
  "aratu-vector",
 ]
 
 [[package]]
 name = "aratu-system"
-version = "0.1.2"
-source = "git+https://github.com/Salve-Software/aratu?tag=v0.1.2#df166583a5ac8968c9ebe6684e30dfc19e02960f"
+version = "0.0.0-dev"
+source = "git+https://github.com/Salve-Software/aratu?rev=4a38121ca0989d393c5187e1fae9366d6777ff7d#4a38121ca0989d393c5187e1fae9366d6777ff7d"
 dependencies = [
  "aratu-android",
  "aratu-metal",
@@ -337,8 +337,8 @@ dependencies = [
 
 [[package]]
 name = "aratu-text"
-version = "0.1.2"
-source = "git+https://github.com/Salve-Software/aratu?tag=v0.1.2#df166583a5ac8968c9ebe6684e30dfc19e02960f"
+version = "0.0.0-dev"
+source = "git+https://github.com/Salve-Software/aratu?rev=4a38121ca0989d393c5187e1fae9366d6777ff7d#4a38121ca0989d393c5187e1fae9366d6777ff7d"
 dependencies = [
  "aratu-fonts",
  "aratu-scene",
@@ -355,8 +355,8 @@ dependencies = [
 
 [[package]]
 name = "aratu-ui"
-version = "0.1.2"
-source = "git+https://github.com/Salve-Software/aratu?tag=v0.1.2#df166583a5ac8968c9ebe6684e30dfc19e02960f"
+version = "0.0.0-dev"
+source = "git+https://github.com/Salve-Software/aratu?rev=4a38121ca0989d393c5187e1fae9366d6777ff7d#4a38121ca0989d393c5187e1fae9366d6777ff7d"
 dependencies = [
  "aratu-image",
  "aratu-layout",
@@ -378,16 +378,16 @@ dependencies = [
 
 [[package]]
 name = "aratu-vector"
-version = "0.1.2"
-source = "git+https://github.com/Salve-Software/aratu?tag=v0.1.2#df166583a5ac8968c9ebe6684e30dfc19e02960f"
+version = "0.0.0-dev"
+source = "git+https://github.com/Salve-Software/aratu?rev=4a38121ca0989d393c5187e1fae9366d6777ff7d#4a38121ca0989d393c5187e1fae9366d6777ff7d"
 dependencies = [
  "smallvec",
 ]
 
 [[package]]
 name = "aratu-vulkan"
-version = "0.1.2"
-source = "git+https://github.com/Salve-Software/aratu?tag=v0.1.2#df166583a5ac8968c9ebe6684e30dfc19e02960f"
+version = "0.0.0-dev"
+source = "git+https://github.com/Salve-Software/aratu?rev=4a38121ca0989d393c5187e1fae9366d6777ff7d#4a38121ca0989d393c5187e1fae9366d6777ff7d"
 dependencies = [
  "aratu-render",
  "aratu-scene",
@@ -399,8 +399,8 @@ dependencies = [
 
 [[package]]
 name = "aratu-wgpu"
-version = "0.1.2"
-source = "git+https://github.com/Salve-Software/aratu?tag=v0.1.2#df166583a5ac8968c9ebe6684e30dfc19e02960f"
+version = "0.0.0-dev"
+source = "git+https://github.com/Salve-Software/aratu?rev=4a38121ca0989d393c5187e1fae9366d6777ff7d#4a38121ca0989d393c5187e1fae9366d6777ff7d"
 dependencies = [
  "aratu-render",
  "aratu-scene",

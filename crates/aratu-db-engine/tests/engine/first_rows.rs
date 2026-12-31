@@ -1,8 +1,8 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use aratu::effect;
-use aratu_db_engine::{Live, delay_first_rows};
+use aratu::{Headless, effect};
+use aratu_db_engine::Live;
 
 use crate::app::{INSERT, Note, app_with_notes};
 
@@ -18,7 +18,7 @@ fn the_first_rows_are_there_at_once() {
 #[test]
 fn the_first_rows_of_a_slow_disk_come_later() {
     let (mut app, database) = app_with_notes(&["Milk"]);
-    delay_first_rows();
+    Headless::set_slow_disk(true);
     let notes: Live<Note> = database.live(ALL, ());
     assert_eq!(notes.with(Vec::len), 0);
     app.settle();
@@ -28,7 +28,7 @@ fn the_first_rows_of_a_slow_disk_come_later() {
 #[test]
 fn rows_that_are_still_loading_are_not_reported_as_empty() {
     let (mut app, database) = app_with_notes(&[]);
-    delay_first_rows();
+    Headless::set_slow_disk(true);
     let notes: Live<Note> = database.live(ALL, ());
     let states = Rc::new(RefCell::new(Vec::new()));
     let place = Rc::clone(&states);

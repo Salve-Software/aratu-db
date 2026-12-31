@@ -8,7 +8,7 @@ As the large projects of the community write it today, and as Aratu does.
 - **The versions of dependencies are in the root**, in `[workspace.dependencies]`. A crate says `name.workspace = true`.
 - **`Cargo.lock` is committed.**
 - **A new dependency needs a reason.** It costs time to compile and bytes in every app.
-- **Of Aratu, only the crate `aratu`.** The crates behind it change in any version.
+- **Of Aratu, only the crate `aratu`**, and only what its documentation lists. The rest changes in any version.
 
 ## Public API
 
