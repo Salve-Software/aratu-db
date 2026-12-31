@@ -10,8 +10,9 @@ publish.workspace = true
 
 [dependencies]
 aratu.workspace = true
-aratu-db.workspace = true
+aratu-db = { workspace = true, features = ["sync"] }
 serde.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true
