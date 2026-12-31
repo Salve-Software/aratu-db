@@ -19,6 +19,18 @@ fn add(app: &mut Headless, title: &str) {
     app.settle();
 }
 
+// `Headless::scroll_to` does not wait for the next page, and takes the last row that is there for the end.
+fn scroll_until(app: &mut Headless, label: &str) {
+    for _ in 0..100 {
+        if app.find(label).is_some() {
+            return;
+        }
+        app.drag([200.0, 700.0], [200.0, 300.0], 1.0);
+        app.settle();
+    }
+    panic!("there is no {label}");
+}
+
 fn titles(app: &Headless) -> Vec<String> {
     let texts = app.read().into_iter();
     let first_words = texts.filter_map(|text| Some(text.split_once(',')?.0.to_owned()));
@@ -143,8 +155,7 @@ fn a_list_of_many_tasks_loads_them_as_it_is_scrolled() {
     app.settle();
     assert!(app.find("6,667 open").is_some());
     let far = format!("Finish {}", sample_title(151));
-    app.scroll_to(&far);
-    assert!(app.find(&far).is_some());
+    scroll_until(&mut app, &far);
 
     app.tap("Search");
     app.type_text("dentist");
