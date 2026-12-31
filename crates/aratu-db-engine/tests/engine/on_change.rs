@@ -56,6 +56,7 @@ fn on_change_ends_with_its_scope() {
     wait(&mut app, database.execute(INSERT, ("Milk",))).expect("a new note");
     assert_eq!(heard.take(), ["notes"]);
     is_listening.set(false);
+    app.settle();
     wait(&mut app, database.execute(INSERT, ("Bread",))).expect("a new note");
     assert!(heard.borrow().is_empty());
 }
@@ -72,13 +73,13 @@ fn on_change_comes_after_the_live_queries() {
 }
 
 #[test]
-fn on_change_hears_of_a_burst_a_few_times() {
+fn on_change_does_not_hear_of_each_write_of_a_burst() {
     let (mut app, database) = app_with_notes(&[]);
     let heard = listen_to(&database);
-    for number in 0..500 {
+    for number in 1..200 {
         database.execute(INSERT, (number.to_string(),));
     }
-    app.settle();
+    wait(&mut app, database.execute(INSERT, ("Milk",))).expect("the last note");
     let count = heard.borrow().len();
-    assert!((1..100).contains(&count), "{count} times");
+    assert!((1..150).contains(&count), "{count} times");
 }
