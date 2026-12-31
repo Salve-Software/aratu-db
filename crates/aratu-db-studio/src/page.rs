@@ -10,6 +10,7 @@ macro_rules! files {
 }
 
 const FILES: &[(&str, &[u8])] = files![
+    "check.js",
     "claw.js",
     "claw/blade.svg",
     "claw/blade_dark.svg",
@@ -26,6 +27,9 @@ const FILES: &[(&str, &[u8])] = files![
     "look/colors.css",
     "look/gabarito.woff2",
     "look/page.css",
+    "look/parts.css",
+    "menu.js",
+    "shell.js",
 ];
 const HEADERS: &str = "Cache-Control: no-store\r\n\
     Connection: close\r\n\
