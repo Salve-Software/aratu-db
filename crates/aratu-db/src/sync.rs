@@ -12,6 +12,8 @@ pub(crate) mod rest;
 pub(crate) mod synced;
 pub(crate) mod unsent;
 
+use std::time::Duration;
+
 use aratu_db_sync::{OAuth2, When};
 
 use crate::sync::synced::IntoSynced;
@@ -55,6 +57,13 @@ impl Server {
     /// Sends this header with each request.
     pub fn header(mut self, name: &str, value: &str) -> Self {
         self.server.add_header(name, value);
+        self
+    }
+
+    /// Fails a request for which nothing arrives in this time, which is 30 seconds at first. It is tried again as if there was no
+    /// network.
+    pub fn timeout(mut self, longest: Duration) -> Self {
+        self.server.set_timeout(longest);
         self
     }
 
