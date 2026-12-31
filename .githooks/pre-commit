@@ -2,4 +2,6 @@
 # Refuses a commit that the first part of the checks would refuse. To use it:
 #   git config core.hooksPath .githooks
 set -eu
+# In a linked worktree git tells its hooks where the repository is, and all that they start would work on it.
+unset $(git rev-parse --local-env-vars)
 exec sh scripts/check.sh source

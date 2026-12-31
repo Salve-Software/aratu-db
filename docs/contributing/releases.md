@@ -47,3 +47,6 @@ A version that is out is never changed or taken away. The next one corrects it.
 
 An app and its libraries have to name the same version of Aratu, in the same words, or Cargo builds two of them. The page of each
 version says which one it needs.
+
+While `Cargo.toml` names a commit of Aratu and not a version, nothing comes out: neither a version nor a beta. So `main` can be
+brought up to date in the meantime.
