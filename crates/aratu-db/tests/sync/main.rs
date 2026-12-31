@@ -7,6 +7,7 @@ mod conflicts;
 mod echoes;
 mod fetching;
 mod http;
+mod random;
 mod recovering;
 mod sending;
 mod state;
