@@ -16,6 +16,7 @@ use rusqlite::{Connection, Row, params_from_iter};
 use serde::de::DeserializeOwned;
 
 use crate::row::{self, Columns};
+use crate::run_mode::RunMode;
 use crate::{Error, Params, migrations};
 
 const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
@@ -80,14 +81,12 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Store {
-    // The last of two copies of SQLite in one process would delete the `-wal` that the other one still writes to.
-    pub(crate) fn open(path: &Path, can_reload: bool) -> Result<Self, Error> {
-        let journal = if can_reload { "DELETE" } else { "WAL" };
+    pub(crate) fn open(path: &Path, mode: RunMode) -> Result<Self, Error> {
         let mut connection = Connection::open(path)?;
         connection.busy_timeout(BUSY_TIMEOUT)?;
         connection.set_prepared_statement_cache_capacity(MAX_STATEMENTS);
-        connection.pragma_update_and_check(None, "journal_mode", journal, |_| Ok(()))?;
-        connection.pragma_update(None, "synchronous", "NORMAL")?;
+        connection.pragma_update_and_check(None, "journal_mode", mode.journal(), |_| Ok(()))?;
+        connection.pragma_update(None, "synchronous", mode.synchronous())?;
         connection.pragma_update(None, "checkpoint_fullfsync", true)?;
         connection.pragma_update(None, "foreign_keys", true)?;
 
@@ -310,20 +309,35 @@ impl RowsHasher {
 mod tests {
     use std::{env, fs, process};
 
+    use rusqlite::types::Value;
+
     use super::*;
 
+    fn setting(name: &str, mode: RunMode) -> Value {
+        let file = format!("aratu-db-{name}-{mode:?}-{}.db", process::id());
+        let path = env::temp_dir().join(file);
+        let store = Store::open(&path, mode).expect("a new file");
+        let connection = &store.connection;
+        let value = connection.pragma_query_value(None, name, |row| row.get(0));
+        drop(store);
+        fs::remove_file(path).expect("the file");
+        value.expect("a setting")
+    }
+
     #[test]
-    fn only_an_app_that_can_be_reloaded_does_without_a_wal() {
-        for (can_reload, expected) in [(true, "delete"), (false, "wal")] {
-            let name = format!("aratu-db-{expected}-{}.db", process::id());
-            let path = env::temp_dir().join(name);
-            let store = Store::open(&path, can_reload).expect("a new file");
-            let journal = store
-                .connection
-                .pragma_query_value(None, "journal_mode", |row| row.get::<_, String>(0));
-            assert_eq!(journal.expect("a journal"), expected);
-            drop(store);
-            fs::remove_file(path).expect("the file");
-        }
+    fn only_an_app_in_development_does_without_a_wal() {
+        let journal = |mode| setting("journal_mode", mode);
+        let named = |name: &str| Value::Text(name.to_owned());
+        assert_eq!(journal(RunMode::Development), named("delete"));
+        assert_eq!(journal(RunMode::Shipped), named("wal"));
+        assert_eq!(journal(RunMode::Test), named("wal"));
+    }
+
+    #[test]
+    fn only_a_shipped_app_waits_for_the_disk() {
+        let synchronous = |mode| setting("synchronous", mode);
+        assert_eq!(synchronous(RunMode::Development), Value::Integer(0));
+        assert_eq!(synchronous(RunMode::Shipped), Value::Integer(1));
+        assert_eq!(synchronous(RunMode::Test), Value::Integer(0));
     }
 }

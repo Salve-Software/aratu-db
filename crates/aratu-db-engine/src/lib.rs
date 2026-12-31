@@ -13,6 +13,7 @@ mod pages;
 mod pending;
 mod position;
 mod row;
+mod run_mode;
 mod store;
 mod turns;
 mod value;
