@@ -36,7 +36,8 @@ BREAKING CHANGE: `pages(30)` takes the place of `after(row).limit(30)`.
    git push origin "HEAD:refs/heads/$(python3 -B scripts/release.py branch)"
    ```
 
-2. Try the beta in an app.
+2. Try the beta in an app. Run `python3 -B scripts/test_ios.py`, and `scripts/test_reload.py` on Android and on iOS, which the
+   pipeline does not.
 3. Correct what is wrong with pull requests into that branch. Each one makes another beta.
 4. Merge it, with a merge commit.
 5. Bring the corrections back into `develop`.

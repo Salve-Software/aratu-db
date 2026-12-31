@@ -12,8 +12,8 @@ lists that follow each write. The screen does not wait for the disk.
 
 ## Status
 
-In development, and the API still changes. Its tests run on macOS and on Linux, and it was tried in an Android emulator. It has
-not run on a phone yet.
+In development, and the API still changes. Its tests run on macOS, on Linux and in the simulator of iOS, and it was tried in an
+Android emulator. It has not run on a phone yet.
 
 **Sync with a server is planned**, with the tokens of a user, a rule for conflicts in each table, and Studio, to look into the
 database from a browser. The [milestones](https://github.com/Salve-Software/aratu-db/milestones) tell how far it is.
