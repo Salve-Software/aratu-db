@@ -55,7 +55,8 @@ pub struct RelationSchema {
     pub parent: &'static str,
 }
 
-/// A table. If `can_recreate`, a change that cannot be migrated drops the table and creates it again.
+/// A table. `clock` is the column with the date of the last write. If `can_recreate`, a change that cannot be migrated drops the
+/// table and creates it again.
 #[derive(Clone, Copy, Debug)]
 pub struct TableSchema {
     pub name: &'static str,
@@ -63,6 +64,7 @@ pub struct TableSchema {
     pub columns: &'static [ColumnSchema],
     pub indexes: &'static [IndexSchema],
     pub relations: &'static [RelationSchema],
+    pub clock: Option<&'static str>,
     pub can_recreate: bool,
 }
 
@@ -111,6 +113,7 @@ mod tests {
             columns: &[],
             indexes: &[],
             relations: &[],
+            clock: None,
             can_recreate: false,
         };
         const OTHER: TableSchema = TableSchema {
