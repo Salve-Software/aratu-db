@@ -85,10 +85,10 @@ db.transaction(|tx| {
 
 | In a table of                         | 10,000 rows | 100,000 rows |
 | ------------------------------------- | ----------: | -----------: |
-| Open the file and show the first page |     0.34 ms |      0.34 ms |
-| Load the next page of 50 rows         |     0.05 ms |      0.10 ms |
-| Change a row, until the list shows it |     0.07 ms |      0.07 ms |
-| Count the rows that are not done      |     0.14 ms |      1.25 ms |
+| Open the file and show the first page |      0.3 ms |       0.3 ms |
+| Load the next page of 50 rows         |     0.05 ms |      0.08 ms |
+| Change a row, until the list shows it |     0.06 ms |      0.06 ms |
+| Count the rows that are not done      |      0.1 ms |       1.5 ms |
 
 On an Apple M4. All of it is done by the thread of the database. The one that draws gets rows that are ready, in about 10 µs for
 any number of them. [All measurements](docs/benchmarks) have their command, also those that are slower than SQL by hand.
