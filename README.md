@@ -1,7 +1,7 @@
 # aratu-db
 
-SQLite for apps made with [Aratu](https://github.com/Salve-Software/aratu): typed tables, queries that the compiler checks, and
-lists that follow each write. The screen does not wait for the disk.
+SQLite for apps made with [Aratu](https://github.com/Salve-Software/aratu): typed tables, queries that the compiler checks, lists
+that follow each write, and a sync with your server. The screen waits neither for the disk nor for the network.
 
 <p>
   <img src="docs/assets/tasks-light.png" width="270" alt="The example by day: tasks under a yellow header with a red claw">
@@ -10,13 +10,12 @@ lists that follow each write. The screen does not wait for the disk.
 
 [`examples/tasks`](examples/tasks) has 10,000 tasks with a search, a filter and an order. `cargo run --release -p tasks` opens it.
 
+**[The guide](docs/GUIDE.md) builds an app that syncs, step by step.** It is for people who know TypeScript, and not Rust.
+
 ## Status
 
-In development, and the API still changes. Its tests run on macOS, on Linux and in the simulator of iOS, and it was tried in an
-Android emulator. It has not run on a phone yet.
-
-**Sync with a server is planned**, with the tokens of a user, a rule for conflicts in each table, and Studio, to look into the
-database from a browser. The [milestones](https://github.com/Salve-Software/aratu-db/milestones) tell how far it is.
+In development, and the API still changes. Its tests run on macOS, on Linux and in the simulator of iOS. Both examples were used
+by hand in that simulator and in an emulator of Android, with a real server. It has not run on a phone yet.
 
 ## An app with a list
 
@@ -34,6 +33,8 @@ struct Task {
     #[column(default = false)]
     is_done: bool,
     created_at: Moment,
+    #[column(updated_at)]
+    updated_at: Moment,
 }
 
 fn app() -> Element {
@@ -50,6 +51,36 @@ fn main() -> Result<(), Error> {
 
 The list reads 30 rows, and the next ones before its end is in sight. It shows whatever is written anywhere in the app, and what
 the user looks at stays in its place meanwhile.
+
+## With your server
+
+```rust,ignore
+let tasks = Rest::<Task>::at("/tasks").last_write_wins(Task::updated_at);
+let server = Server::at("https://api.example.com")
+    .credentials(OAuth2::new("/auth/refresh"))
+    .table(tasks);
+let db = Db::open_synced("tasks.db", tables![Task], server);
+```
+
+The rest of the app stays as it is. It reads and writes the phone, and what it writes waits in the file until there is a network.
+
+<p>
+  <img src="docs/assets/prices-light.png" width="270" alt="A price list, in which the row of the eggs waits for the network">
+  <img src="docs/assets/prices-dark.png" width="270" alt="The same list at night">
+</p>
+
+**Nothing that the user wrote gets lost.** It is sent in its order, and again after an error. A row that the server refuses says
+why, and the others go on.
+
+**Two people can change the same row.** If one changes the title and the other the date, both changes stay. If both change the
+title, the rule of the table decides: the later change, the server, or the app. What lost is kept, and can be brought back.
+
+**It syncs by itself**: when the app opens, when the network comes back, after each write, and also while the app is closed.
+
+**Tokens are where the phone keeps passwords.** They are renewed when they expire, and are in no log and in no message.
+
+**The server can stay as it is.** Its paths, queries, names and dates may be others, and for one without REST an app writes two
+functions. [What a server has to do](docs/SERVER.md) fits on a page. [`examples/prices`](examples/prices) is the app above.
 
 ## What it does
 
@@ -75,11 +106,12 @@ db.transaction(|tx| {
 });
 ```
 
-**Deleted rows stay**, with the date, for a sync to tell the server. No typed query finds them.
+**Deleted rows stay**, with the date, so that a server gets to know of it. No typed query finds them.
 
 **SQL by hand**, for what the typed queries do not have. It is followed too: `db.live("SELECT …", params)`.
 
-**Advice while you develop.** A query that reads or sorts a whole large table says which index would help.
+**Advice while you develop.** A query that reads or sorts a whole large table says which index would help. And a page in the
+browser shows the tables, and lets you change a row: `npx @salve-software/salve-db-studio`.
 
 ## How fast it is
 
@@ -91,16 +123,28 @@ db.transaction(|tx| {
 | Count the rows that are not done      |      0.1 ms |       1.5 ms |
 
 On an Apple M4. All of it is done by the thread of the database. The one that draws gets rows that are ready, in about 10 µs for
-any number of them. [All measurements](docs/benchmarks) have their command, also those that are slower than SQL by hand.
+any number of them.
+
+**With a sync** a write takes up to 9 µs more, as it also goes into the queue. A thousand new rows of a server are in the table
+within 3 ms, besides the time of the network.
+
+[All measurements](docs/benchmarks) have their command, also those that are slower than SQL by hand.
 
 ## To use it
 
 ```toml
 [dependencies]
 aratu = { git = "https://github.com/Salve-Software/aratu", tag = "v0.2.0", features = ["components"] }
-aratu-db = { git = "https://github.com/Salve-Software/aratu-db", tag = "v0.1.0" }
+aratu-db = { git = "https://github.com/Salve-Software/aratu-db", tag = "v0.1.1", features = ["sync"] }
 serde = { version = "1", features = ["derive"] }
 ```
+
+| Feature      | What it adds                                          | An app gets larger by          |
+| ------------ | ----------------------------------------------------- | ------------------------------ |
+| none         | tables, queries and lists, with SQLite                | 1.3 MB on Android, 2 MB on iOS |
+| `sync`       | a server, conflicts and tokens                        | 0.4 MB                         |
+| `background` | a sync while the app is closed                        | less than 0.05 MB              |
+| `studio`     | a page with the tables, while you develop             | nothing                        |
 
 The page of the [last version](https://github.com/Salve-Software/aratu-db/releases/latest) says which version of Aratu goes with
 it. An app and its libraries have to name the same one, in the same words, or Cargo builds two of them.
