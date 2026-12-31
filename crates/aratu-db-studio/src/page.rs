@@ -18,10 +18,15 @@ const FILES: &[(&str, &[u8])] = files![
     "claw/finger_dark.svg",
     "claw/palm.svg",
     "claw/palm_dark.svg",
+    "columns.js",
+    "connection.js",
+    "device.js",
+    "edits.js",
     "icon.js",
     "icon.png",
     "index.html",
     "library/htm-preact.js",
+    "live.js",
     "look/appearance.js",
     "look/claw.css",
     "look/colors.css",
@@ -29,7 +34,10 @@ const FILES: &[(&str, &[u8])] = files![
     "look/page.css",
     "look/parts.css",
     "menu.js",
+    "rows.js",
     "shell.js",
+    "statements.js",
+    "tables.js",
 ];
 const HEADERS: &str = "Cache-Control: no-store\r\n\
     Connection: close\r\n\
