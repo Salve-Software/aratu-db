@@ -83,3 +83,24 @@ fn on_change_does_not_hear_of_each_write_of_a_burst() {
     let count = heard.borrow().len();
     assert!((1..150).contains(&count), "{count} times");
 }
+
+#[test]
+fn on_change_does_not_hear_of_a_table_that_is_written_without_telling() {
+    let (mut app, database) = app_with_notes(&[]);
+    let heard = listen_to(&database);
+    let count: Live<i64> = database.live("SELECT count(*) FROM notes", ());
+    let silent = database.transaction(|tx| {
+        tx.without_telling("notes", |tx| {
+            tx.execute(INSERT, ("Milk",))?;
+            tx.execute("INSERT INTO tags VALUES (1, 'food')", ())
+        })
+    });
+    wait(&mut app, silent).expect("a note with a tag");
+    assert_eq!((heard.take(), count.get()), (vec!["tags".into()], vec![1]));
+    let half_silent = database.transaction(|tx| {
+        tx.without_telling("notes", |tx| tx.execute(INSERT, ("Bread",)))?;
+        tx.execute(INSERT, ("Eggs",))
+    });
+    wait(&mut app, half_silent).expect("two notes");
+    assert_eq!((heard.take(), count.get()), (vec!["notes".into()], vec![3]));
+}

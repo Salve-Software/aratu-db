@@ -104,18 +104,19 @@ impl Worker {
     fn refresh(&mut self) {
         let changed = self.store.as_mut().map(Store::take_changed);
         let changed = changed.unwrap_or_default();
-        let is_new_schema = changed.contains(SCHEMA_TABLE);
+        let is_new_schema = changed.tables.contains(SCHEMA_TABLE);
         for follower in &mut self.followers {
             let is_due = mem::take(&mut follower.is_due);
-            let has_changed = is_new_schema || follower.tables.have_any_of(&changed);
+            let has_changed = is_new_schema || follower.tables.have_any_of(&changed.tables);
             if is_due || has_changed {
                 follower.run(&mut self.store, has_changed);
             }
         }
-        if !changed.is_empty() {
+        let told = changed.tables.difference(&changed.untold);
+        if told.clone().next().is_some() {
             self.listeners.retain(Sender::is_heard);
             for listener in &self.listeners {
-                listener.send(changed.iter().cloned().collect());
+                listener.send(told.clone().cloned().collect());
             }
         }
     }
