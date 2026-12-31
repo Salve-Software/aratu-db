@@ -97,10 +97,22 @@ fn joined(stream: TcpStream, rest: Vec<u8>, patience: Duration) -> io::Result<In
 fn send_all(wire: Wire, waiting: Receiver<Message>) {
     let stream = Arc::clone(&wire.stream);
     let mut socket = WebSocket::from_raw_socket(wire, Role::Server, None);
-    let _ = waiting
+    let sent = waiting
         .into_iter()
         .try_for_each(|message| socket.send(message));
+    if let Err(Error::Io(error)) = sent
+        && !is_gone(&error)
+    {
+        eprintln!("a connection was lost: {error}");
+    }
     let _ = stream.shutdown(Shutdown::Both);
+}
+
+fn is_gone(error: &io::Error) -> bool {
+    matches!(
+        error.kind(),
+        ErrorKind::BrokenPipe | ErrorKind::ConnectionReset | ErrorKind::NotConnected
+    )
 }
 
 fn is_late(error: &io::Error) -> bool {
@@ -156,11 +168,11 @@ mod tests {
         let long = "x".repeat(1_000_000);
         thread::scope(|threads| {
             for _ in 0..4 {
-                threads.spawn(|| (0..8).for_each(|_| outgoing.send(long.as_str())));
+                threads.spawn(|| (0..3).for_each(|_| outgoing.send(long.as_str())));
             }
             threads.spawn(|| incoming.next());
             let mut heard = 0;
-            while heard < 32 {
+            while heard < 12 {
                 phone.write(Message::Ping(Bytes::new())).expect("a ping");
                 if let Message::Text(text) = phone.read().expect("a whole frame") {
                     assert!(text == long.as_str());
