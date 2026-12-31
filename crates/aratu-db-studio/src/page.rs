@@ -18,6 +18,7 @@ const FILES: &[(&str, &[u8])] = files![
     "claw/palm_dark.svg",
     "icon.png",
     "index.html",
+    "library/htm-preact.js",
     "look/gabarito.woff2",
 ];
 const HEADERS: &str = "Cache-Control: no-store\r\n\
