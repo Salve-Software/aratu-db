@@ -4,27 +4,31 @@ A database for apps made with Aratu. Its main boundary: **the engine runs SQL an
 runs no SQL.** The crate that apps use joins the two, and has what syncs behind a feature.
 
 ```
-app → aratu-db → aratu-db-sync   → aratu-db-engine → aratu, SQLite
-               → aratu-db-studio → aratu-db-core
+app → aratu-db → aratu-db-sync          → aratu-db-engine → aratu, SQLite
+               → aratu-db-studio-client → aratu-db-core
                → aratu-db-macros
+
+aratu-db-studio, a program, to which the client connects
 ```
 
-| Crate             | Contents                                                        | Depends on           |
-| ----------------- | --------------------------------------------------------------- | -------------------- |
-| `aratu-db-engine` | SQLite on its own thread, live queries, pages, SQL by hand      | aratu, rusqlite      |
-| `aratu-db-core`   | the declaration of tables, migrations, and queries as SQL       | nothing              |
-| `aratu-db-sync`   | the queue, sessions, conflicts, tokens and REST, for any table  | aratu, core, engine  |
-| `aratu-db-studio` | what the Studio asks an app for, in a development build alone   | aratu, core, engine  |
-| `aratu-db-macros` | `#[derive(Table)]`, `#[derive(Row)]` and `#[derive(ColumnEnum)]` | syn, quote           |
-| `aratu-db`        | the typed API, which is all that an app depends on              | all of these         |
-| `bench/`          | the measurements                                                | aratu-db             |
-| `examples/`       | apps that show how the parts fit together, and are used in tests | aratu, aratu-db      |
+| Crate                    | Contents                                                         | Depends on          |
+| ------------------------ | ---------------------------------------------------------------- | ------------------- |
+| `aratu-db-engine`        | SQLite on its own thread, live queries, pages, SQL by hand       | aratu, rusqlite     |
+| `aratu-db-core`          | the declaration of tables, migrations, and queries as SQL        | nothing             |
+| `aratu-db-sync`          | the queue, sessions, conflicts, tokens and REST, for any table   | aratu, core, engine |
+| `aratu-db-studio-client` | what the Studio asks an app for, in a development build alone    | aratu, core, engine |
+| `aratu-db-studio`        | the program with the page of the Studio, which no app depends on | tungstenite         |
+| `aratu-db-macros`        | `#[derive(Table)]`, `#[derive(Row)]` and `#[derive(ColumnEnum)]` | syn, quote          |
+| `aratu-db`               | the typed API, which is all that an app depends on               | all of these        |
+| `bench/`                 | the measurements                                                 | aratu-db            |
+| `examples/`              | apps that show how the parts fit together, and are used in tests | aratu, aratu-db     |
 
 ## Where code goes
 
 - What needs a connection to SQLite → `aratu-db-engine`
 - What decides which SQL to run → `aratu-db-core`. It needs neither an app nor a database, so its tests are quick
 - What happens between a phone and a server → `aratu-db-sync`. It knows a row as a list of values, and no type of an app
+- What the Studio shows, and how → `aratu-db-studio/page/`. What it asks an app for → `aratu-db-studio-client`
 - A mistake that can be found while the app compiles → `aratu-db-macros`, or a type in `aratu-db`
 - A measurement → `bench/`, and its numbers in `docs/benchmarks/`
 
@@ -57,3 +61,8 @@ app → aratu-db → aratu-db-sync   → aratu-db-engine → aratu, SQLite
 - What can be checked by the compiler is checked by the compiler, with a message that says what to write instead.
 - An app does not pay for what it does not use: `sync`, `background` and `studio` are features, which are off.
 - A release build has nothing of the Studio, also if the feature is on (ADR-0013).
+
+**Studio**
+
+- A message is only ever added to, so that an app and a Studio of different versions understand each other (ADR-0014).
+- No page but its own reaches an app, and no other computer opens it (ADR-0014).

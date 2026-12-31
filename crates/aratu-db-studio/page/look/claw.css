@@ -1,0 +1,88 @@
+/* The claw of Aratu, whose finger leaves a fan of blades behind when it shuts. Its parts are placed in the units of the drawing,
+   1010 by 1114, and turn around the hinge. */
+
+@property --open {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+.claw {
+  position: relative;
+  aspect-ratio: 1010 / 1114;
+  pointer-events: none;
+}
+
+.claw > * {
+  position: absolute;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+}
+
+.claw .palm {
+  left: 11.29%;
+  top: 34.2%;
+  width: 86.53%;
+  height: 65.26%;
+  background-image: var(--palm);
+}
+
+.claw .finger,
+.claw .blade {
+  left: 20.59%;
+  top: 20.11%;
+  width: 66.73%;
+  height: 54.13%;
+  transform-origin: 17.58% 73.67%;
+}
+
+.claw .finger {
+  background-image: var(--finger);
+  transform: rotate(calc(var(--open) * -1deg));
+}
+
+.claw .blade {
+  --angle: calc(var(--number) * 3.2);
+
+  background-image: var(--blade);
+  transform: rotate(calc(var(--angle) * -1deg));
+  opacity: calc((1 - 0.044 * var(--number)) * clamp(0, (var(--angle) - var(--open)) * 9 + 1, 1));
+}
+
+.claw[data-waits] {
+  animation: claw-waits 4.2s infinite;
+}
+
+@keyframes claw-waits {
+  0% {
+    --open: 0;
+    animation-timing-function: ease-in-out;
+  }
+  34%,
+  58% {
+    --open: 58;
+    animation-timing-function: ease-in;
+  }
+  60.5% {
+    --open: 0;
+    scale: 1;
+    animation-timing-function: ease-out;
+  }
+  63% {
+    scale: 1.035;
+  }
+  67% {
+    scale: 0.992;
+  }
+  71%,
+  100% {
+    --open: 0;
+    scale: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .claw[data-waits] {
+    animation: none;
+  }
+}

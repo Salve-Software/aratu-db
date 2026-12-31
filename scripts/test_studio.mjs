@@ -1,95 +1,100 @@
 #!/usr/bin/env node
-// Opens an app in the published Studio of `react-native-salve-db`, and asks it what the page asks. Port 7377 has to be free.
+// Opens an app in the Studio, and uses its page like somebody who develops that app. It needs a Mac, as Aratu has no sockets on
+// Linux, with Chrome, and port 7377 has to be free.
 //
-//     node scripts/test_studio.mjs [<folder of a Studio>]    without a folder it is installed into one that is deleted afterwards
+//     node scripts/test_studio.mjs
 
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { once } from 'node:events';
+import { Browser } from './browser.mjs';
 
-const PACKAGE = '@salve-software/salve-db-studio';
 const TEST = ['test', '--quiet', '--package', 'aratu-db', '--all-features', '--test', 'studio'];
-const SECONDS = 6;
+// The machines of the pipeline are slower, and the app stays for as long as this says.
+const SECONDS = process.env.CI ? 40 : 12;
 
-function installed(folder) {
-  execFileSync('npm', ['install', '--no-audit', '--no-fund', '--ignore-scripts', '--prefix', folder, PACKAGE]);
-  return join(folder, 'node_modules', PACKAGE);
-}
+const tables = () => [...document.querySelectorAll('.table-name span')].map((name) => name.textContent);
+const heading = () => document.querySelector('h2')?.textContent;
+const message = () => document.querySelector('.message span')?.textContent;
+const focus = () => document.activeElement.id;
+const edited = () => document.querySelectorAll('td[data-edited]').length;
+const device = () => document.querySelector('.device')?.textContent.replace(/\s+/g, ' ').trim();
+const waiting = () => Number.parseInt(document.querySelector('.device ~ .glass-button')?.textContent);
 
-// The page as the app sees it: a socket that says that it is a browser, and commands with a number.
-class Page {
-  #socket = new WebSocket('ws://localhost:7377');
-  #waiting = new Map();
-  #number = 0;
-  changes = [];
-
-  constructor() {
-    this.device = new Promise((found) => {
-      this.#socket.onmessage = ({ data }) => {
-        const message = JSON.parse(data);
-        if (message.type === 'devices' && message.devices.length > 0) found(message.devices[0]);
-        if (message.type === 'change') this.changes.push(...message.tables);
-        this.#waiting.get(message.id)?.(message);
-      };
+// The rows as somebody sees them: a value of true or false is a round box.
+function rows() {
+  const names = [...document.querySelectorAll('.grid .heading span')].map((name) => name.textContent);
+  return [...document.querySelectorAll('.grid tbody tr')].map((row) => {
+    const values = [...row.querySelectorAll('td:not(.of-row, .rest)')].map((cell) => {
+      const box = cell.querySelector('.check');
+      return box ? box.getAttribute('aria-checked') : cell.textContent;
     });
-    this.#socket.onopen = () => this.#socket.send(JSON.stringify({ role: 'browser' }));
-  }
-
-  async ask(type, asked = {}) {
-    const { id: deviceId } = await this.device;
-    const id = String((this.#number += 1));
-    const answer = new Promise((answered) => this.#waiting.set(id, answered));
-    this.#socket.send(JSON.stringify({ id, type, deviceId, ...asked }));
-    const { ok, result, error } = await answer;
-    if (!ok) throw new Error(error);
-    return result;
-  }
-
-  close() {
-    this.#socket.close();
-  }
+    return Object.fromEntries(names.map((name, at) => [name, values[at]]));
+  });
 }
+
+const titled = (...titles) => (rows) => rows.map(({ title }) => title).join() === titles.join();
 
 async function look(page) {
-  const { platform, dbName } = await page.device;
-  assert.equal(dbName, 'studio.db');
-  const tables = (await page.ask('listTables')).map(({ name }) => name);
-  assert.ok(tables.includes('tasks') && tables.includes('_aratu_db_queue'));
-  const table = 'tasks';
-  const key = (await page.ask('tableInfo', { table })).find(({ pk }) => pk > 0).name;
-  const rows = () => page.ask('queryRows', { table, limit: 51, offset: 0 });
-  const [milk, bread] = await rows();
-  assert.deepEqual([milk.title, milk.is_done, bread.is_done], ['Milk', 1, 0]);
+  await page.until(device, (name) => name?.includes('studio.db'), 'the app does not show');
+  assert.deepEqual(await page.run(tables), ['tasks']);
+  const [milk, bread] = await page.until(rows, titled('Milk', 'Bread', 'Butter'), 'the rows do not show');
+  assert.deepEqual([milk.is_done, bread.is_done, milk.size], ['true', 'false', 'null']);
+  const before = await page.run(waiting);
 
-  await page.ask('insertRow', { table, values: { title: 'Eggs' } });
-  await page.ask('updateRow', { table, primaryKey: key, primaryKeyValue: milk[key], values: { title: 'Oat milk' } });
-  await page.ask('deleteRow', { table, primaryKey: key, primaryKeyValue: bread[key] });
-  assert.deepEqual((await rows()).map(({ title }) => title), ['Oat milk', 'Butter', 'Eggs']);
-  assert.ok(page.changes.includes('tasks'));
-  await assert.rejects(page.ask('dropTable', { table: '_aratu_db' }), /internal tables/);
+  await page.click('.grid td', 'Milk', 2);
+  await page.type('Oat milk');
+  await page.press('Enter');
+  await page.click('.grid td', 'null', 2);
+  await page.type('large');
+  await page.press('Enter');
+  await page.click('.bar button', 'Save');
+  await page.until(message, (text) => text === 'size takes a whole number', 'a wrong value is not refused');
+  await page.click('.bar button', 'Discard');
+  await page.click('.grid td', 'Milk', 2);
+  await page.type('Oat milk');
+  await page.press('Enter');
+  await page.click('.bar button', 'Save');
+  await page.until(edited, (count) => count === 0, 'the change is not saved');
+  await page.until(rows, titled('Oat milk', 'Bread', 'Butter'), 'the change does not show');
 
-  const [{ waiting }] = await page.ask('execute', { sql: 'SELECT count(*) AS waiting FROM _aratu_db_queue' });
-  console.log(`${dbName} on ${platform}: ${tables.length} tables, and ${waiting} changes wait for the server`);
+  await page.click('.toolbar button', 'New row');
+  await page.until(focus, (id) => id === 'field-title', 'the first field has not the focus');
+  await page.type('Eggs');
+  await page.click('.panel button', 'Add the row');
+  const [eggs] = (await page.until(rows, titled('Oat milk', 'Bread', 'Butter', 'Eggs'), 'the new row does not show')).slice(-1);
+  assert.match(eggs.id, /^[\da-f-]{36}$/);
+  assert.match(eggs.updated_at, /^\d{4}-.*Z$/);
+
+  await page.click('.grid tr:nth-child(2) .is-first .check');
+  await page.click('.bar button', 'Delete');
+  await page.click('.question button', 'Delete');
+  await page.until(rows, titled('Oat milk', 'Butter', 'Eggs'), 'the row is still there');
+  assert.ok((await page.until(waiting, (count) => count > before, 'nothing waits for the server')) > 0);
+
+  await page.click('.header button', 'SQL');
+  await page.until(focus, (id) => id === 'sql', 'the field for SQL has not the focus');
+  await page.run(() => document.activeElement.select());
+  await page.type('SELECT count(*) AS tasks, max(title) AS last FROM tasks');
+  await page.click('.toolbar button', 'Run');
+  await page.until(rows, ([row]) => row?.tasks === '3' && row.last === 'Oat milk', 'the SQL does not run');
 }
 
-const folder = mkdtempSync(join(tmpdir(), 'aratu-db-studio-'));
+execFileSync('cargo', ['build', '--quiet', '--package', 'aratu-db-studio'], { stdio: 'inherit' });
+execFileSync('cargo', [...TEST, '--no-run'], { stdio: 'inherit' });
+const studio = spawn('target/debug/aratu-db-studio', ['--no-browser'], { stdio: 'inherit' });
+const app = spawn('cargo', TEST, { env: { ...process.env, STUDIO_SECONDS: SECONDS }, stdio: ['ignore', 'ignore', 'inherit'] });
+const ended = once(app, 'exit');
+let page;
 try {
-  const place = resolve(process.argv[2] ?? installed(folder));
-  execFileSync('cargo', [...TEST, '--no-run'], { stdio: 'inherit' });
-  const { StudioServer } = createRequire(import.meta.url)(join(place, 'dist/server.js'));
-  const studio = new StudioServer().listen(7377);
-  const app = spawn('cargo', TEST, { env: { ...process.env, STUDIO_SECONDS: SECONDS }, stdio: 'inherit' });
-  const ended = new Promise((over) => app.on('exit', over));
-  const page = new Page();
-  const tooLate = new Promise((_, failed) => setTimeout(() => failed(new Error('no app came')), SECONDS * 1000).unref());
-  await Promise.race([look(page), tooLate]);
-  page.close();
+  page = await Browser.open('http://localhost:7377');
+  await look(page);
   await ended;
-  studio.close();
+  await page.until(heading, (text) => text?.startsWith('Waiting for'), 'the page does not wait for the next app');
+  assert.deepEqual(page.errors, []);
+  console.log('the Studio shows an app, and changes its rows');
 } finally {
-  rmSync(folder, { recursive: true });
+  studio.kill();
+  await page?.close();
+  await ended;
 }
-process.exit(0);

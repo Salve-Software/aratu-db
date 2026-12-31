@@ -2,42 +2,25 @@
 //! the app could not read the row any more.
 
 use aratu::Moment;
-use aratu_db_core::{ColumnKind, ColumnSchema, DELETED_AT, TableSchema};
+use aratu_db_core::{ColumnKind, TableSchema};
 use aratu_db_engine::{Error, Value};
 use serde_json::Value as Json;
 
-struct Kind {
-    kind: ColumnKind,
-    is_nullable: bool,
-}
+use crate::columns::Declared;
 
 pub(crate) fn value_for(
     table: Option<&TableSchema>,
     column: &str,
     typed: Json,
 ) -> Result<Value, Error> {
-    let kind = table.and_then(|table| kind_of(table, column));
-    match (kind, typed) {
-        (Some(kind), Json::String(text)) => kind.read(column, text),
+    let declared = table.and_then(|table| Declared::of(table, column));
+    match (declared, typed) {
+        (Some(declared), Json::String(text)) => declared.read(column, text),
         (_, typed) => Ok(as_it_is(typed)),
     }
 }
 
-fn kind_of(table: &TableSchema, name: &str) -> Option<Kind> {
-    let mut columns = table.columns.iter();
-    let known = columns.find(|column| column.name == name);
-    let of_column = |column: &ColumnSchema| Kind {
-        kind: column.kind,
-        is_nullable: column.is_nullable,
-    };
-    let deleted_at = (name == DELETED_AT).then_some(Kind {
-        kind: ColumnKind::DateTime,
-        is_nullable: true,
-    });
-    known.map(of_column).or(deleted_at)
-}
-
-impl Kind {
+impl Declared {
     fn read(&self, column: &str, text: String) -> Result<Value, Error> {
         if text.is_empty() && self.is_nullable {
             return Ok(Value::Null);

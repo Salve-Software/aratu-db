@@ -41,6 +41,7 @@ BREAKING CHANGE: `pages(30)` takes the place of `after(row).limit(30)`.
    - `scripts/test_server.py`, with a real server
    - `scripts/test_busy.py`, in 24 copies at once
    - `scripts/test_reload.py`, on Android and on iOS, if the engine has changed
+   - `scripts/test_salve_studio.mjs`, with `node`, if what the Studio asks an app for has changed
 3. Correct what is wrong with pull requests into that branch. Each one makes another beta.
 4. Merge it, with a merge commit.
 5. Bring the corrections back into `develop`.

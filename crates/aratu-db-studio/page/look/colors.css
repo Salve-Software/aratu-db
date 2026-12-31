@@ -1,0 +1,54 @@
+/* The colors of Aratu: a red claw on a yellow ground, which is of wine in the dark. */
+
+:root {
+  color-scheme: light dark;
+
+  --background: light-dark(#fff7ec, #1d040a);
+  --surface: light-dark(#ffffff, #2f0d15);
+  --field: light-dark(#f8e7d3, #3d141d);
+  --border: light-dark(#efd8bf, #55222c);
+  --line: light-dark(#f6e8d8, #421822);
+  --text: light-dark(#1c070f, #fff3e4);
+  --muted: light-dark(#7a5348, #d0a498);
+  --accent: light-dark(#d92c1a, #ffb03a);
+  --accent-pressed: light-dark(#bb2012, #ffc263);
+  --on-accent: light-dark(#ffffff, #26040d);
+  --danger: light-dark(#a8102e, #ff8375);
+  --changed: light-dark(#ffe9b5, #5c2a10);
+  --selected: light-dark(#ffefd6, #45161f);
+  --shade: light-dark(rgb(92 28 6 / 0.14), rgb(0 0 0 / 0.45));
+
+  --ground: linear-gradient(
+    170deg,
+    light-dark(#ffe07a, #26040d),
+    light-dark(#ffbd3a, #560d12) 52%,
+    light-dark(#ff8a1f, #a81e13)
+  );
+  --on-ground: light-dark(#1c070f, #fff3e4);
+  --glass: light-dark(rgb(255 255 255 / 0.42), rgb(255 243 228 / 0.12));
+  --glass-pressed: light-dark(rgb(255 255 255 / 0.62), rgb(255 243 228 / 0.2));
+
+  --palm: url('../claw/palm.svg');
+  --finger: url('../claw/finger.svg');
+  --blade: url('../claw/blade.svg');
+}
+
+:root[data-appearance='light'] {
+  color-scheme: light;
+}
+
+:root[data-appearance='dark'] {
+  color-scheme: dark;
+
+  --palm: url('../claw/palm_dark.svg');
+  --finger: url('../claw/finger_dark.svg');
+  --blade: url('../claw/blade_dark.svg');
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-appearance='light']) {
+    --palm: url('../claw/palm_dark.svg');
+    --finger: url('../claw/finger_dark.svg');
+    --blade: url('../claw/blade_dark.svg');
+  }
+}

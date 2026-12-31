@@ -1,6 +1,6 @@
 # ADR-0013: The Studio that exists
 
-**Status:** Accepted
+**Status:** Accepted. That there is no page of our own is superseded by ADR-0014
 **Date:** 2026-12-31
 **Version:** 1.0
 
@@ -56,5 +56,5 @@ is expected. An empty text is `NULL` where the column takes it.
 
 ## References
 
-- `crates/aratu-db-studio/`
-- `scripts/test_studio.mjs`, which lets the published Studio look into an app
+- `crates/aratu-db-studio-client/`
+- `scripts/test_salve_studio.mjs`, which lets the published Studio look into an app
