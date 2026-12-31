@@ -4,6 +4,7 @@ pub(crate) mod adapter;
 pub(crate) mod on_database;
 pub(crate) mod rest;
 pub(crate) mod synced;
+pub(crate) mod unsent;
 
 use aratu_db_sync::{OAuth2, When};
 

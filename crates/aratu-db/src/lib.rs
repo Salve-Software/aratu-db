@@ -67,6 +67,8 @@ pub use sync::on_database::Session;
 pub use sync::rest::Rest;
 #[cfg(feature = "sync")]
 pub use sync::synced::{IntoSynced, Synced};
+#[cfg(feature = "sync")]
+pub use sync::unsent::{ChangeKind, Unsent};
 pub use table::{Row, Table};
 pub use transaction::Transaction;
 pub use update::{UnfilteredUpdate, Update};
