@@ -3,12 +3,15 @@
 #![forbid(unsafe_code)]
 
 mod account;
+mod base64;
 mod client;
 mod error;
+mod json;
 
 pub use account::{OAuth2, SignIn, Tokens};
 pub use client::{Call, Client};
 pub use error::SyncError;
+pub use json::Dates;
 
 fn quote(text: &str) -> String {
     format!("'{}'", text.replace('\'', "''"))
