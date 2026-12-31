@@ -2,6 +2,7 @@
 
 use std::fs::OpenOptions;
 use std::io::Write;
+use std::path::Path;
 use std::time::Duration;
 
 use aratu::prelude::*;
@@ -22,9 +23,8 @@ pub fn run() -> Result<(), Error> {
     aratu::run(Config::default(), app)
 }
 
-fn note(line: &str) {
-    let path = data_directory().join("confirmed.txt");
-    let file = OpenOptions::new().create(true).append(true).open(path);
+fn note(notes: &Path, line: &str) {
+    let file = OpenOptions::new().create(true).append(true).open(notes);
     writeln!(file.expect("the notes"), "{line} {VERSION}").expect("a note");
 }
 
@@ -39,22 +39,28 @@ fn write(database: &Database, is_last: bool) -> Pending<()> {
 }
 
 fn app() -> Element {
+    let notes = data_directory().join("confirmed.txt");
     let database = Database::open("reload.db", MIGRATIONS);
     let count: Live<i64> = database.live("SELECT count(*) FROM writes", ());
-    note("open");
-    let writer = database.clone();
+    note(&notes, "open");
+    let (writer, confirmed) = (database.clone(), notes.clone());
     spawn(async move {
         loop {
             match write(&writer, false).await {
-                Ok(()) => note("confirmed"),
-                Err(error) => note(&format!("failed: {error}")),
+                Ok(()) => note(&confirmed, "confirmed"),
+                Err(error) => note(&confirmed, &format!("failed: {error}")),
             }
             sleep(Duration::from_millis(3)).await;
         }
     });
-    on_cleanup(move || (0..LAST_WRITES).for_each(|_| drop(write(&database, true))));
-    column()
-        .fill()
-        .center()
-        .child(text(move || format!("Version {VERSION}: {:?} rows", count.get())))
+    on_cleanup(move || {
+        (0..LAST_WRITES).for_each(|_| drop(write(&database, true)));
+        drop(database.transaction(move |_| {
+            note(&notes, "ended");
+            Ok(())
+        }));
+    });
+    column().fill().center().child(text(move || {
+        format!("Version {VERSION}: {:?} rows", count.get())
+    }))
 }

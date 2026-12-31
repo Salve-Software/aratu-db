@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Reloads an app that never stops writing, on Android, and checks that no write was lost.
+"""Reloads an app that never stops writing, on a phone, an emulator or a simulator, and checks that no write was lost.
 
     python3 -B scripts/test_reload.py <device> [--aratu <folder>]
 
 <device> is a name that `aratu devices` lists. The tool of Aratu has to be in the path, or in `ARATU_TOOL`. With `--aratu` the
-app takes Aratu from this folder: version 0.1.2 cannot run an app on Android that takes it from GitHub.
+app takes Aratu from this folder: up to version 0.2.0 its tool cannot run an app on Android that takes it from GitHub.
 """
 
 import argparse
@@ -29,6 +29,7 @@ ADB = pathlib.Path(os.environ.get("ANDROID_HOME", pathlib.Path.home() / "Library
 VERSIONS = 5
 ROWS = 20
 LAST_ROWS = 150 * ROWS
+LONGEST_QUEUE = 300
 
 
 def prepare(aratu):
@@ -71,23 +72,65 @@ class Tool:
         sys.exit("\n".join(self.lines[-25:]) + f"\n`aratu run` did not print `{word}`")
 
 
-def on_device(*command, **options):
-    return subprocess.run([ADB, "exec-out", "run-as", IDENTIFIER, *command], capture_output=True, **options).stdout
+def output(*command, **options):
+    return subprocess.run(list(map(str, command)), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **options).stdout
 
 
-def kill_app():
-    process = subprocess.run([ADB, "shell", "pidof", IDENTIFIER], capture_output=True, text=True).stdout.strip()
-    on_device("kill", "-9", process)
-    time.sleep(1)
+class Android:
+    def run(self, *command, **options):
+        return output(ADB, "exec-out", "run-as", IDENTIFIER, *command, **options)
+
+    def directory(self):
+        return pathlib.PurePosixPath(self.run("find", ".", "-name", "reload.db", text=True).split()[0]).parent
+
+    def files(self):
+        return self.run("ls", self.directory(), text=True).split()
+
+    def read(self, name):
+        return self.run("cat", self.directory() / name)
+
+    def kill_app(self):
+        self.run("kill", "-9", output(ADB, "shell", "pidof", IDENTIFIER, text=True).strip())
 
 
-def pull(folder):
+class Simulator:
+    def __init__(self, name):
+        self.name = name
+
+    def directory(self):
+        data = output("xcrun", "simctl", "get_app_container", self.name, IDENTIFIER, "data", text=True).strip()
+        return next(pathlib.Path(data).rglob("reload.db")).parent
+
+    def files(self):
+        return [file.name for file in self.directory().iterdir()]
+
+    def read(self, name):
+        return (self.directory() / name).read_bytes()
+
+    def kill_app(self):
+        output("xcrun", "simctl", "terminate", self.name, IDENTIFIER)
+
+
+def device_called(name):
+    simulators = output("xcrun", "simctl", "list", "devices", text=True) if shutil.which("xcrun") else ""
+    return Simulator(name) if f"    {name} (" in simulators else Android()
+
+
+def wait_for_what_was_queued(device):
+    """Each version leaves work behind, which its own copy of SQLite does while the next one writes too."""
+    end = time.monotonic() + LONGEST_QUEUE
+    while device.read("confirmed.txt").count(b"ended") < VERSIONS:
+        if time.monotonic() > end:
+            sys.exit(f"what the versions had queued was not written in {LONGEST_QUEUE} seconds")
+        time.sleep(1)
+
+
+def pull(device, folder):
     shutil.rmtree(folder, ignore_errors=True)
-    folder.mkdir(parents=True)
-    found = on_device("find", ".", "-name", "reload.db*", text=True).split()
-    directory = str(pathlib.PurePosixPath(found[0]).parent)
-    for name in [*(pathlib.PurePosixPath(path).name for path in found), "confirmed.txt"]:
-        (folder / name).write_bytes(on_device("cat", f"{directory}/{name}"))
+    folder.mkdir()
+    for name in device.files():
+        if name.startswith("reload.db") or name == "confirmed.txt":
+            (folder / name).write_bytes(device.read(name))
 
 
 def problems_in(folder):
@@ -118,18 +161,20 @@ def main():
     parser.add_argument("--aratu", type=pathlib.Path)
     asked = parser.parse_args()
     prepare(asked.aratu and asked.aratu.resolve())
-    tool = Tool(asked.device)
+    device, tool = device_called(asked.device), Tool(asked.device)
     try:
         tool.wait_for("Running", 1, 600)
         for version in range(1, VERSIONS + 1):
             time.sleep(3)
             write_version(version)
             tool.wait_for("Reloaded", version, 60)
+        wait_for_what_was_queued(device)
         time.sleep(3)
-        kill_app()
+        device.kill_app()
+        time.sleep(1)
     finally:
         tool.process.terminate()
-    pull(APP / "pulled")
+    pull(device, APP / "pulled")
     found = list(problems_in(APP / "pulled"))
     sys.exit("\n".join(found) if found else None)
 
