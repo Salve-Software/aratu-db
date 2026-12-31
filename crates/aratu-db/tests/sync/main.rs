@@ -12,4 +12,5 @@ mod random;
 mod recovering;
 mod sending;
 mod state;
+mod taped;
 mod trouble;
