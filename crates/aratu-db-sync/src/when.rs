@@ -53,6 +53,7 @@ pub(crate) struct Triggers {
     when: When,
     sending: Cell<Option<Timer>>,
     rest: Cell<Rest>,
+    has_news: Cell<bool>,
     failures: Cell<u32>,
 }
 
@@ -62,6 +63,7 @@ impl Triggers {
             when,
             sending: Cell::new(None),
             rest: Cell::new(Rest::default()),
+            has_news: Cell::new(false),
             failures: Cell::new(0),
         }
     }
@@ -88,7 +90,8 @@ impl Triggers {
     pub(crate) fn send_the_rest(&self, engine: &Weak<Engine>, rest: Rest, is_reached: bool) {
         let failures = self.failures.get() + 1;
         self.failures.set(if is_reached { 0 } else { failures });
-        let is_new = self.rest.replace(rest) != rest;
+        let has_news = self.has_news.replace(false);
+        let is_new = self.rest.replace(rest) != rest || has_news;
         let Some(written) = self.when.written else {
             return;
         };
@@ -144,6 +147,7 @@ fn send_after(engine: &Weak<Engine>, pause: Duration) {
         return;
     };
     if untrack(|| engine.is_running.get()) {
+        engine.triggers.has_news.set(true);
         return;
     }
     if let Some(timer) = engine.triggers.sending.take() {

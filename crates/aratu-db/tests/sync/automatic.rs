@@ -2,7 +2,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use aratu::net::{Error, Request, Response, respond_with};
+use aratu::net::{Error, Method, Request, Response, respond_with};
 use aratu::{AppState, now, scope};
 use aratu_db::When;
 use aratu_db::prelude::*;
@@ -251,6 +251,26 @@ fn what_a_session_notes_in_the_queue_is_not_taken_for_a_write_of_the_app() {
         app.sync().expect_err("no server");
     }
     assert!(told.borrow().is_empty(), "{told:?}");
+}
+
+#[test]
+fn what_is_written_while_rows_are_fetched_is_sent_soon() {
+    let written = Some(Duration::from_secs(1));
+    let mut app = app_with(When { written, ..NEVER });
+    respond_with(|_: &Request| Err(Error::Unreachable));
+    app.insert(task("a"));
+    app.wait(10);
+    let (server, db) = (app.server.clone(), app.db());
+    let is_first = Cell::new(true);
+    respond_with(move |request: &Request| {
+        if request.method == Method::Get && is_first.replace(false) {
+            drop(db.insert(task("b")));
+        }
+        Ok(server.answer_to(request))
+    });
+    app.sync().expect("a session");
+    app.wait(10);
+    assert_eq!(app.server.rows("/tasks").len(), 2);
 }
 
 #[test]
