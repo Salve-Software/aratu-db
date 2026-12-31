@@ -92,6 +92,9 @@ class Android:
     def kill_app(self):
         self.run("kill", "-9", output(ADB, "shell", "pidof", IDENTIFIER, text=True).strip())
 
+    def uninstall_app(self):
+        output(ADB, "uninstall", IDENTIFIER)
+
 
 class Simulator:
     def __init__(self, name):
@@ -109,6 +112,9 @@ class Simulator:
 
     def kill_app(self):
         output("xcrun", "simctl", "terminate", self.name, IDENTIFIER)
+
+    def uninstall_app(self):
+        output("xcrun", "simctl", "uninstall", self.name, IDENTIFIER)
 
 
 def device_called(name):
@@ -131,6 +137,18 @@ def pull(device, folder):
     for name in device.files():
         if name.startswith("reload.db") or name == "confirmed.txt":
             (folder / name).write_bytes(device.read(name))
+
+
+def reload_app(device, tool):
+    tool.wait_for("Running", 1, 600)
+    for version in range(1, VERSIONS + 1):
+        time.sleep(3)
+        write_version(version)
+        tool.wait_for("Reloaded", version, 60)
+    wait_for_what_was_queued(device)
+    time.sleep(3)
+    device.kill_app()
+    time.sleep(1)
 
 
 def problems_in(folder):
@@ -161,20 +179,15 @@ def main():
     parser.add_argument("--aratu", type=pathlib.Path)
     asked = parser.parse_args()
     prepare(asked.aratu and asked.aratu.resolve())
-    device, tool = device_called(asked.device), Tool(asked.device)
+    device = device_called(asked.device)
+    device.uninstall_app()
+    tool = Tool(asked.device)
     try:
-        tool.wait_for("Running", 1, 600)
-        for version in range(1, VERSIONS + 1):
-            time.sleep(3)
-            write_version(version)
-            tool.wait_for("Reloaded", version, 60)
-        wait_for_what_was_queued(device)
-        time.sleep(3)
-        device.kill_app()
-        time.sleep(1)
+        reload_app(device, tool)
+        pull(device, APP / "pulled")
     finally:
         tool.process.terminate()
-    pull(device, APP / "pulled")
+        device.uninstall_app()
     found = list(problems_in(APP / "pulled"))
     sys.exit("\n".join(found) if found else None)
 
