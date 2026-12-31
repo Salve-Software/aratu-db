@@ -41,6 +41,7 @@ const FILES: &[(&str, &[u8])] = files![
     "row.js",
     "rows.js",
     "shell.js",
+    "sql-view.js",
     "statements.js",
     "table-list.js",
     "table-view.js",
