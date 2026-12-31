@@ -63,6 +63,8 @@ impl Db {
         });
         syncing.follow();
         db.syncing.set(Some(syncing));
+        #[cfg(feature = "background")]
+        crate::sync::background::begin();
         db
     }
 

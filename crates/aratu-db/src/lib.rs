@@ -67,6 +67,8 @@ pub use sync::Server;
 pub use sync::account::CurrentUser;
 #[cfg(feature = "sync")]
 pub use sync::adapter::{Adapter, Pulled, Pushed};
+#[cfg(feature = "background")]
+pub use sync::background::sync_in_background;
 #[cfg(feature = "sync")]
 pub use sync::discarded::{Discarded, Unreadable, Winner};
 #[cfg(feature = "sync")]
