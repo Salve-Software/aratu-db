@@ -7,18 +7,13 @@ use std::fs::File;
 use std::io;
 use std::path::Path;
 
-use aratu::Headless;
+use crate::run_mode::RunMode;
 
 pub(crate) struct Turns(Option<File>);
 
-// A test uses its file like an app that is shipped, as no other version comes in its place.
-pub(crate) fn can_reload() -> bool {
-    cfg!(debug_assertions) && !Headless::is_running()
-}
-
 impl Turns {
-    pub(crate) fn at(database: &Path, can_reload: bool) -> Self {
-        if can_reload {
+    pub(crate) fn at(database: &Path, mode: RunMode) -> Self {
+        if mode == RunMode::Development {
             Self::with_lock_beside(database)
         } else {
             Self(None)
