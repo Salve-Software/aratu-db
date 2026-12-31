@@ -51,3 +51,10 @@ unreadable_literal = "allow"
 lto = "fat"
 codegen-units = 1
 panic = "abort"
+
+# These two paint what an app shows. In a test without a window that is most of the work.
+[profile.dev.package.aratu-raster]
+opt-level = 3
+
+[profile.dev.package.aratu-vector]
+opt-level = 3
