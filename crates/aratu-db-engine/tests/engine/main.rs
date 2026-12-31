@@ -9,6 +9,7 @@ mod on_change;
 mod opening;
 mod pages;
 mod reload;
+mod replaced;
 mod rows;
 mod statements;
 #[cfg(target_vendor = "apple")]
