@@ -28,7 +28,7 @@ The entry keeps its place, so the order is that of the first change.
 sent, so a text that was typed letter by letter is sent once.
 
 **An entry knows which version of the server was changed**, by its `updated_at`. A session fetches again what it has just sent.
-Without this the answer would look like a change of somebody else.
+Without this the answer would look like a change of somebody else (ADR-0011).
 
 **What the sync writes is not queued.** A temporary table with one row says who is writing, and each trigger asks it.
 
