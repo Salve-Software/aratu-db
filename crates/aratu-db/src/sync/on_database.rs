@@ -57,7 +57,7 @@ impl Db {
         let Server { server } = server;
         let started = server.start(database.clone(), schema.tables, name, file, phone);
         let (syncing, preparation) = started;
-        let db = Self::open_with(database, schema, move |tx, tables| {
+        let db = Self::open_with(name, database, schema, move |tx, tables| {
             preparation.run(tx, tables == Tables::MayDiffer)?;
             Ok(Tables::MayDiffer)
         });
