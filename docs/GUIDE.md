@@ -39,6 +39,8 @@ aratu-db = { git = "https://github.com/Salve-Software/aratu-db", tag = "v0.1.2",
 serde_json = "1"
 ```
 
+If your app names another version of Aratu than `v0.2.2`, [these lines](../README.md#to-use-it) let aratu-db take that one too.
+
 Only the parts of a library that are named in `features` are in the app:
 
 | Feature      | What it adds                                                            |

@@ -148,7 +148,7 @@ within 3 ms, besides the time of the network.
 
 ```toml
 [dependencies]
-aratu = { git = "https://github.com/Salve-Software/aratu", tag = "v0.2.0", features = ["components"] }
+aratu = { git = "https://github.com/Salve-Software/aratu", tag = "v0.2.2", features = ["components"] }
 aratu-db = { git = "https://github.com/Salve-Software/aratu-db", tag = "v0.1.2", features = ["sync"] }
 serde = { version = "1", features = ["derive"] }
 ```
@@ -160,8 +160,16 @@ serde = { version = "1", features = ["derive"] }
 | `background` | a sync while the app is closed                        | less than 0.05 MB              |
 | `studio`     | a page with the tables, while you develop             | nothing                        |
 
-The page of the [last version](https://github.com/Salve-Software/aratu-db/releases/latest) says which version of Aratu goes with
-it. An app and its libraries have to name the same one, in the same words, or Cargo builds two of them.
+**Another version of Aratu.** Cargo takes two tags for two libraries, so an app with a newer Aratu than the one of aratu-db would
+get both. These lines at the end of its `Cargo.toml` give everything the Aratu of the app:
+
+```toml
+[patch."https://github.com/Salve-Software/aratu"]
+aratu = { git = "https://github.com//Salve-Software/aratu", tag = "v0.2.2" }
+```
+
+The tag is the one that the app names, and the two slashes are meant: Cargo replaces a source only by one with another address. It
+works for each Aratu that begins with the same `0.2`, as such a version takes nothing away.
 
 ## More
 
