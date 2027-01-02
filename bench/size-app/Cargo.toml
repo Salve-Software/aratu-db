@@ -20,7 +20,7 @@ background = ["sync", "aratu-db/background"]
 studio = ["database", "aratu-db/studio"]
 
 [dependencies]
-aratu = { git = "https://github.com/Salve-Software/aratu", tag = "v0.2.0" }
+aratu = { git = "https://github.com/Salve-Software/aratu", tag = "v0.2.2" }
 aratu-db = { path = "../../crates/aratu-db", optional = true }
 serde = { version = "1", features = ["derive"] }
 

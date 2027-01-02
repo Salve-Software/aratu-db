@@ -10,7 +10,7 @@ identifier = "dev.aratu.db.reloading"
 languages = ["en"]
 
 [dependencies]
-aratu = { git = "https://github.com/Salve-Software/aratu", tag = "v0.2.0" }
+aratu = { git = "https://github.com/Salve-Software/aratu", tag = "v0.2.2" }
 aratu-db-engine = { path = "../.." }
 
 [profile.dev]

@@ -11,7 +11,7 @@ repository = "https://github.com/Salve-Software/aratu-db"
 publish = false
 
 [workspace.dependencies]
-aratu = { git = "https://github.com/Salve-Software/aratu", tag = "v0.2.0" }
+aratu = { git = "https://github.com/Salve-Software/aratu", tag = "v0.2.2" }
 aratu-db = { path = "crates/aratu-db" }
 aratu-db-core = { path = "crates/aratu-db-core" }
 aratu-db-engine = { path = "crates/aratu-db-engine" }
